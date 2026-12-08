@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2026-12-01 19:25 PKT: v6.100 -->
-<title>Nova Player — v6.148</title>
+<title>Nova Player — v6.149</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -247,7 +247,22 @@ button:focus-visible,#seekTrack:focus-visible{outline:2px solid rgba(255,255,255
    the MWSGuy value, every other lane unchanged. Zenix is proven
    framing-denied by CSP frame-ancestors (zenix.website/a2zplay.online only)
    so its retest is expected to still refuse — that confirms the
-   proof, it does not fail the spike. Revive grow-only union untouched. */
+   proof, it does not fail the spike. Revive grow-only union untouched.
+   v6.149 (his order 2026-12-09, "pehle play phir list": Revive/movie
+   loading was ~10s because playback waited for ALL sampling rounds):
+   PLAY FIRST, THEN ENRICH. The samplers now publish each round/sweep
+   as it lands: the first verified round-1 union is stored as the
+   lane's probe answer at once (same manifest verification, same
+   grow-only union merge, same deterministic sort), so the launcher
+   picks and plays it without waiting for the remaining rounds.
+   Later rounds merge LIVE into the Audio menu through the v6.147
+   grow-only union (append-only into the playing lane's stream list,
+   never reordering, never touching the playing stream, never
+   auto-switching or restarting). The final probe answer still
+   resolves and stores exactly as before; dead/unreachable verdicts,
+   the fresh dead-recheck, verify-on-select/drop, lane order, URLs
+   and the v6.148 sandbox state are untouched. Single-shot lanes
+   (Arenaflix/ThugTV) are unchanged: their one answer is round 1. */
 #frm.nxsha-scale{transform-origin:0 0}
 /* v6.124: .lane-fs = the fullscreen fallback, extended from Nxsha-only
    (v6.121) to nxsha + vidrift (Rift/Vidly removed v6.128). Same mechanics: only
@@ -1426,7 +1441,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.148"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.149"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2054,7 +2069,7 @@ function sortProbeStreams(list){
     return ua < ub ? -1 : (ua > ub ? 1 : 0);
   });
 }
-function raceJsonAnswers(url, proxyUrl, ms){
+function raceJsonAnswers(url, proxyUrl, ms, onProgress){
   function legStreams(d){
     if (!d) return [];
     if (d.streams && d.streams.length) return d.streams;
@@ -2125,6 +2140,11 @@ function raceJsonAnswers(url, proxyUrl, ms){
           for (k = 0; k < ls.length; k++) { st = ls[k]; if (st && st.url && !seenU[st.url]) { seenU[st.url] = true; union.push(st); } }
         }
         if (anyUnanswered) everUnanswered = true;
+        /* v6.149: PLAY FIRST — publish this round's union as it lands
+           (the handler verifies + stores round 1 and enriches later
+           rounds); sampling itself is unchanged and still runs to
+           quiet/cap, and finish() still returns the full union. */
+        if (onProgress && union.length) { try { onProgress({ streams: sortProbeStreams(union), firstData: firstData, subData: subData }); } catch (e) {} }
         /* v6.140: stop only after 2 straight rounds add nothing (min 3 rounds) — a rare language still missing after round 3 keeps sampling instead of freezing a partial set. */
         if (union.length <= before) quietRounds++; else quietRounds = 0;
         if (round + 1 >= MAX_ROUNDS || Date.now() - T0 >= WALL_MS || (round + 1 >= 3 && quietRounds >= 2)) finish();
@@ -2150,7 +2170,7 @@ function raceJsonAnswers(url, proxyUrl, ms){
    "unreachable" (never crossed — v6.80 rule). */
 var RIVER_API = "https://scrapper.rivestream.app/api";
 var RIVER_BACKENDS = ["citadel", "primevids", "asiacloud", "riven"];
-function probeRivestream(){
+function probeRivestream(onProgress){
   /* v6.112: parallel backend race + manifest verification. All four
      backends are fetched concurrently with a real AbortController
      and a 6000ms API deadline (v6.139: citadel alone took 3.5-5.8s from a fast network; fetchJsonAbort resolves even without
@@ -2307,6 +2327,11 @@ function probeRivestream(){
         } else if (!sw.ok) {
           if (sw.unreachable) riverSawUnanswered = true; else riverSawDead = true;
         }
+        /* v6.149: PLAY FIRST — publish this sweep's verified union as
+           it lands (verifiedUnion sweeps only; the unverified fallback
+           path never publishes early). Sampling still runs to quiet/
+           cap and finishRiver() still returns the full union. */
+        if (onProgress && sw.ok && sw.verifiedUnion && riverAcc.length > beforeAcc) { try { onProgress({ streams: sortProbeStreams(riverAcc), firstData: riverRaw, subData: null }); } catch (e) {} }
         /* v6.140: see raceJsonAnswers — quiet rule, not a fixed sweep count. */
         if (riverAcc.length <= beforeAcc) RIVER_QUIET++; else RIVER_QUIET = 0;
         if (RIVER_SWEEPS >= 6 || Date.now() - RIVER_T0 >= 36000 || (RIVER_SWEEPS >= 3 && RIVER_QUIET >= 2)) finishRiver();
@@ -2375,10 +2400,10 @@ function probeThugtv(){
   }).catch(function(){ return { ok: false, streams: [], unreachable: true }; });
 }
 function fetchJSONProxy(url, ms){ return fetchJSON(WORKER + encodeURIComponent(url), ms); }
-function probeRWInner(srv, bust){
+function probeRWInner(srv, bust, onProgress){
   var provider = srv.rw;
   if (provider === "thugtv") return probeArenaHls();
-  if (provider === "rivestream") return probeRivestream();
+  if (provider === "rivestream") return probeRivestream(onProgress);
   if (provider === "thugtvapi") return probeThugtv();
   var url;
   if (provider === "moviebox") url = streamsUrl(VELVET_API, provider);
@@ -2391,7 +2416,7 @@ function probeRWInner(srv, bust){
      raceJsonAnswers); the old sequential 8s + 8s walk is history.
      The returned list is then verified with a real stream load
      before the lane is called ok (see verifyStreamList). */
-  return raceJsonAnswers(url, WORKER + encodeURIComponent(url), 4000).then(function(res){
+  return raceJsonAnswers(url, WORKER + encodeURIComponent(url), 4000, onProgress).then(function(res){
     var d = res.answered ? res.data : null;
     if (!d) return { ok: false, streams: [], unreachable: true };
     d = stripPreviews(d);
@@ -2420,10 +2445,10 @@ function probeRWInner(srv, bust){
    Ok and unreachable answers pass through untouched (the chain
    already retries unreachable). One wrapper covers every native
    lane because probeLane calls only probeRW. */
-function probeRW(srv){
-  return probeRWInner(srv, false).then(function(r){
+function probeRW(srv, onProgress){
+  return probeRWInner(srv, false, onProgress).then(function(r){
     if (r.ok || r.unreachable) return r;
-    return probeRWInner(srv, true);
+    return probeRWInner(srv, true, onProgress);
   });
 }
 var PROBE = {};
@@ -2482,15 +2507,111 @@ function dropLangUnionEntry(srvId, url){
   var kept = cached.filter(function(s){ return s.url !== url; });
   if (kept.length !== cached.length) writeLangUnion(srvId, kept);
 }
+/* v6.149: PLAY FIRST, THEN ENRICH (his order 2026-12-09). The samplers
+   publish each round/sweep as it lands through handleSamplerProgress.
+   The FIRST snapshot is manifest-verified exactly like a final probe
+   answer (verifyStreamList, same candidates) and, once verified, is
+   stored as the lane's probe answer at once — merged through the
+   v6.147 grow-only union, same deterministic sort — so the launcher
+   and the waiting openPlayer path can start playback on round 1
+   instead of waiting for all rounds. Later snapshots merge LIVE into
+   the union, the stored probe answer, and — when this lane is the one
+   playing — the playing stream list, APPEND-ONLY: existing entries
+   never move, the playing index never changes, playback is never
+   restarted or switched. A snapshot that fails verification publishes
+   nothing (the final answer still decides, as before); a cross earned
+   after sampling started, or a superseded probe generation (fresh
+   retry), silences the whole side channel. Dead/unreachable verdicts
+   never travel this path — only ok snapshots with streams. */
+var PROBE_GATE = {};
+var PROBE_PROGRESS_LISTENERS = [];
+function notifyProbeProgress(srv, r){
+  var ls = PROBE_PROGRESS_LISTENERS.slice(), i;
+  for (i = 0; i < ls.length; i++) { try { ls[i](srv, r); } catch (e) {} }
+}
+function removeProbeProgressListener(fn){
+  var i = PROBE_PROGRESS_LISTENERS.indexOf(fn);
+  if (i >= 0) PROBE_PROGRESS_LISTENERS.splice(i, 1);
+}
+/* Grow the playing lane's menu live: merge the fresh snapshot into the
+   session union, refresh the stored probe answer and the panels, and —
+   only when this lane is the one playing — append unseen parsed streams
+   to curStreams. Never reorders, never drops, never touches the
+   playing stream or its index. */
+function enrichPlayingLane(srv, freshStreams){
+  try {
+    if (!srv || srv.lane !== "native" || !freshStreams || !freshStreams.length) return;
+    var union = mergeLangUnion(srv.id, freshStreams);
+    var pr = PROBE[srv.id];
+    if (pr && pr.ok) pr.streams = union;
+    renderSrvPanel();
+    refreshSettingsIfOpen();
+    try { if (typeof openPopId !== "undefined" && openPopId === "audioSheet") renderAudioSheet(); } catch (e) {}
+    if (typeof curServer === "undefined" || curServer !== srv.id) return;
+    if (!isNativeLane()) return;
+    var seen = {}, i, st, parsed, added = false;
+    for (i = 0; i < curStreams.length; i++) { st = curStreams[i]; if (st && st.url) seen[st.url] = true; }
+    parsed = union.map(parseStream).filter(function(x){ return x && x.url; });
+    for (i = 0; i < parsed.length; i++) {
+      if (!seen[parsed[i].url]) { seen[parsed[i].url] = true; curStreams.push(parsed[i]); added = true; }
+    }
+    if (added) {
+      refreshSettingsIfOpen();
+      try { if (typeof openPopId !== "undefined" && openPopId === "audioSheet") renderAudioSheet(); } catch (e) {}
+    }
+  } catch (e) {}
+}
+function handleSamplerProgress(srv, gate, myCrossGen, snap){
+  try {
+    if (!gate || !gate.current) return;
+    if ((CROSS_GEN[srv.id] || 0) !== myCrossGen) return;
+    if (!srv || srv.lane !== "native") return;
+    if (!snap || !snap.streams || !snap.streams.length) return;
+    /* Already published for this generation: later snapshots only enrich. */
+    if (gate.published) { enrichPlayingLane(srv, snap.streams); return; }
+    /* One verification at a time; a newer snapshot waits its turn and
+       is verified next, so a stale first set can never shadow a
+       fresher one. */
+    if (gate.verifying) { gate.pending = snap; return; }
+    gate.verifying = true;
+    var streams = snap.streams.slice();
+    /* Mirror probeRWInner: a top-level subtitles list rides into every
+       stream that lacks its own, so the early answer carries the same
+       caption metadata the final answer will. */
+    var topSubs = (snap.subData && (snap.subData.subtitles || snap.subData.subs)) || null;
+    if (topSubs) streams.forEach(function(s){ if (s && !s.subtitles && !s.subs) s.subtitles = topSubs; });
+    verifyStreamList(streams, 3000).then(function(v){
+      gate.verifying = false;
+      if (!gate.current || (CROSS_GEN[srv.id] || 0) !== myCrossGen) return;
+      if (v.verified) {
+        gate.published = true;
+        var union = mergeLangUnion(srv.id, streams);
+        var r = { ok: true, streams: union, raw: snap.firstData || null };
+        PROBE[srv.id] = r;
+        harvestTitleSubs();
+        delete LANE_DEAD[srv.id];
+        notifyProbeProgress(srv, r);
+        enrichPlayingLane(srv, union);
+      }
+      var pend = gate.pending; gate.pending = null;
+      if (pend) handleSamplerProgress(srv, gate, myCrossGen, pend);
+    });
+  } catch (e) {}
+}
 function probeLane(srv, fresh){
   var key = srv.id + "|" + MEDIA_TYPE + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
   if (fresh || !PROBE_P[key]) {
     var myCrossGen = CROSS_GEN[srv.id] || 0;
+    /* v6.149: a fresh chain supersedes any earlier generation's side
+       channel — its progress snapshots must never publish. */
+    var oldGate = PROBE_GATE[key]; if (oldGate) oldGate.current = false;
+    var gate = { current: true, published: false, verifying: false, pending: null };
+    PROBE_GATE[key] = gate;
     /* v6.110: only the LATEST probe for this lane may write — a superseded
        promise resolving late (ok, with stale streams) used to lift a
        cross the playback failure had earned and revive dead streams in
        PROBE, so the lane looked selectable again after failing. */
-    var chained = probeRW(srv).then(function(r){
+    var chained = probeRW(srv, function(snap){ handleSamplerProgress(srv, gate, myCrossGen, snap); }).then(function(r){
       if (PROBE_P[key] !== chained) return r;
       /* v6.112 stale-write audit: if a cross was earned after this
          probe started, this answer is stale — write nothing, so it
@@ -2836,6 +2957,19 @@ var probeDone = 0, probeTotal = 0;
     if (finished || !probesDone) return;
     finishProbe();
   }
+  /* v6.149: PLAY FIRST — a round-1 answer published mid-sampling runs
+     the same launcher tail as a resolved probe (certainty check,
+     preload, deferred/late adoption), so the launcher can finish and
+     auto-open on round 1. probeDone is NOT incremented here: it counts
+     resolved probes for the 14s cap, and the sampler is still running. */
+  PROBE_PROGRESS_LISTENERS.push(function(srv, r){
+    renderSrvPanel();
+    refreshSettingsIfOpen();
+    maybePreload();
+    if (probeDone >= probeTotal || firstUsableCertain() >= 0) { probesDone = true; maybeFinish(); }
+    maybeAdoptDeferred(srv.id, r);
+    maybeAdoptLate();
+  });
   rwServers.forEach(function(srv){
     probeLane(srv).then(function(r){
       probeDone++;
@@ -4434,7 +4568,8 @@ function playEmbed(srv){
      v6.148: sandbox REMOVED from Zxcstream + VidFast + Bingr + Zenix
      (his order — his phone showed the lanes below Vidstuck blocked,
      his diagnosis the sandbox; Zenix is CSP framing-denied regardless,
-     its retest only confirms the proof; Tgvid keeps the MWSGuy value). */
+     its retest only confirms the proof; Tgvid keeps the MWSGuy value).
+     v6.149: no sandbox change. */
   if (srv === "hindi") frame.setAttribute("sandbox", "allow-same-origin allow-scripts allow-presentation allow-forms");
   else if (srv === "nxsha" || srv === "vidrift" || srv === "tgvid") frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
   else frame.removeAttribute("sandbox");
@@ -4622,8 +4757,27 @@ function openPlayer(srvId, manual){
       var armProbeGuard = function(){ if (probeGuard) clearTimeout(probeGuard); probeGuard = setTimeout(function(){ probeGuard = null; if (curServer === srvId) { showSpin(false); failoverFrom(srvId, serverName(srvId) + ": no response"); } }, 60000); };
       var probeAgain = function(fresh){
         armProbeGuard();
+        /* v6.149: PLAY FIRST — a round-1 answer published while this wait
+           is active opens at once (spinner cleared, playback starts);
+           the later final answer's continuation becomes a panel-only
+           refresh and must never re-play. The settled flag is shared
+           by both continuations so exactly one of them plays. */
+        var settled = false;
+        var onEarly = function(s, r){
+          if (settled || !s || s.id !== srvId) return;
+          if (typeof curServer === "undefined" || curServer !== srvId) return;
+          settled = true;
+          removeProbeProgressListener(onEarly);
+          if (probeGuard) { clearTimeout(probeGuard); probeGuard = null; }
+          renderSrvPanel(); refreshSettingsIfOpen();
+          showSpin(false); playNative(r.streams);
+        };
+        PROBE_PROGRESS_LISTENERS.push(onEarly);
         probeLane(srv, fresh).then(function(r){
           if (probeGuard) { clearTimeout(probeGuard); probeGuard = null; }
+          if (settled) { removeProbeProgressListener(onEarly); renderSrvPanel(); refreshSettingsIfOpen(); maybeAdoptDeferred(srvId, r); return; }
+          settled = true;
+          removeProbeProgressListener(onEarly);
           renderSrvPanel(); refreshSettingsIfOpen();
           maybeAdoptDeferred(srvId, r);
           if (curServer !== srvId) return;
