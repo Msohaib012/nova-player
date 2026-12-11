@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2026-12-01 19:25 PKT: v6.100 -->
-<title>Nova Player — v6.159</title>
+<title>Nova Player — v6.160</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -285,7 +285,7 @@ button:focus-visible,#seekTrack:focus-visible{outline:2px solid rgba(255,255,255
    (PID-filter loader kept); Audio menu renders from stored
    /resolve.json audioLabels when hls.audioTracks is empty (URL-switch
    rows unchanged). Everything else untouched.
-   v6.159 (Poka + Falcon lanes, TEST only): probePoka() and
+   v6.160 (Poka + Falcon lanes, TEST only): probePoka() and
    probeFalcon() port the phone-proven spike adapters (/poka and
    /falcon on onyx-resolve-spike) into native "Our servers" lanes —
    Poka via the Vidrock API + published AES-GCM decode + candidate
@@ -1472,7 +1472,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.159"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.160"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -1736,7 +1736,7 @@ function scheduleLogoRetry(){
    the $ assignment) — its __logoBucketData fast path calls applyLogoBucket
    -> paintLogo -> $() synchronously, which threw before $ existed. */
 
-/* ============ servers — 17 (Vidstuck embed removed v6.9: looked identical to our own player; Rivestream added v6.104, TEST only; Vidrift added v6.106, TEST only; Vidout, Rift, Vidly added v6.108, TEST only; Vidout removed, NetOut added v6.109, TEST only; fake-switch fix v6.110, TEST only; fake-switch resume/toast root-cause fix v6.111, TEST only; verified probes + one decision for all native lanes v6.112, TEST only; embed gate + unreachable retry v6.113, TEST only; NetOut removed v6.114, TEST only; ThugTV/Citadel lane added v6.115, TEST only; ThugTV fragment-retry relaxation v6.116, TEST only; ThugTV Velvet lane added v6.117 and removed v6.118, TEST only; Nxsha embed lane added v6.119, TEST only; language switching for native HLS lanes + Nxsha top-align/fullscreen fallback added v6.121, TEST only; v6.123: deterministic audio reload + hls.js pinned 1.5.13 + PMT-menu/probe fixes + Nxsha scale geometry replacing top-align, TEST only; v6.124: Nxsha frame inset (14px top/bottom) + landscape fallback (.lane-fs) for vidrift/rift/vidly + Nxsha landscape bottom-tap fix, TEST only; v6.125: Nxsha inset 14->28px + scale capped at 1.0 (layout width max(700, containerWidth)) + .lane-fs #botblock lifted 64px in landscape so Nova #btnFs no longer covers the embed's own fullscreen button, TEST only; v6.126: per-lane #btnFs placement — Nxsha same-row adjacent to its own button, Vidrift/Rift lifted above the bar, Vidly lift preserved, TEST only; v6.127: Nxsha same-row ABANDONED — Nxsha joins the Vidrift/Rift lift (96px in short landscape, 64px portrait) + landscape-only box extension (top -18px, height ch+54) so the header/bottom sit flush with the screen edges, TEST only; v6.128: Rift and Vidly lanes REMOVED entirely (his order 14:20 PKT — menu entries, embed-URL branches, sandbox/fallback entries, Vidly-only :not() lift rule); Vidrift stays, sandbox + lift + playback untouched, TEST only; v6.142: Elfura + Tgvid embed lanes added LAST (his order — theogpiratebot Server 1 + Server 3; TMDB-id embed URLs, no sandbox for the spike, phone verdict pending), TEST only; v6.143: Vidstuck + Zxcstream + VidFast + Bingr embed lanes added LAST (his order — theogpiratebot Server 2/Orion + Server 4 + Server 5 + hidden 7th lane; TMDB-id embed URLs, no sandbox for the spike, phone verdict pending; TV forms mirror the Elfura/Tgvid /tv/{id}/{s}/{e} convention — inferred, not source-evidenced), TEST only; v6.144: sandbox (Nxsha/Vidrift MWSGuy value) applied to all six TheOGPirateBot spike lanes — Elfura, Tgvid, Vidstuck, Zxcstream, VidFast, Bingr — his order, phone verdict pending), TEST only; v6.145: sandbox removed from Elfura + Vidstuck (his order — back to no sandbox; Tgvid, Zxcstream, VidFast, Bingr keep the MWSGuy sandbox), TEST only; v6.146: Zenix embed lane added LAST (movie-only spike — embed pattern from markup inspection 2026-12-09; TV form unknown, no TV branch; MWSGuy sandbox), TEST only; v6.147: grow-only session language union for native lanes (his order — menu only grows within a session, never freezes first-seen set; sessionStorage per title+lane; verify-on-select drop via failStream), TEST only; v6.150: Zxcstream + VidFast + Bingr REMOVED entirely (his order), TEST only; v6.151: Elfura joins the MWSGuy sandbox list (popup spike, phone verdict pending), TEST only; v6.152: ThugTV/Citadel resolve-only via onyx-resolve-spike /resolve.json + /resolve, TEST only; v6.153: PCR-PID fix + visible HLS error logging + preload slowFrag parity + stored-labels Audio menu, TEST only; v6.159: Poka + Falcon native lanes (client-side adapters ported from the phone-proven spike pages; Blob manifests only, TEST only); v6.159: Falcon AUDIO allowlist removed — all AUDIO renditions kept except commentary (Russian/Ukrainian fix), TEST only; v6.159: non-fatal HLS error toasts suppressed — only fatal errors toast (slow-lane stall noise fix), TEST only; v6.159: Falcon stream renamed [Multi-Audio] so the Audio menu lists hls.audioTracks renditions instead of one dead English row, TEST only; v6.159: Hindi-first default audio — MANIFEST_PARSED picks the Hindi rendition when present, else English, TEST only; v6.159: Hindi-first default audio also on the launcher-preload adopt path (helper runs on the preload instance + at adoption, same per-instance flag), TEST only)) ============ */
+/* ============ servers — 17 (Vidstuck embed removed v6.9: looked identical to our own player; Rivestream added v6.104, TEST only; Vidrift added v6.106, TEST only; Vidout, Rift, Vidly added v6.108, TEST only; Vidout removed, NetOut added v6.109, TEST only; fake-switch fix v6.110, TEST only; fake-switch resume/toast root-cause fix v6.111, TEST only; verified probes + one decision for all native lanes v6.112, TEST only; embed gate + unreachable retry v6.113, TEST only; NetOut removed v6.114, TEST only; ThugTV/Citadel lane added v6.115, TEST only; ThugTV fragment-retry relaxation v6.116, TEST only; ThugTV Velvet lane added v6.117 and removed v6.118, TEST only; Nxsha embed lane added v6.119, TEST only; language switching for native HLS lanes + Nxsha top-align/fullscreen fallback added v6.121, TEST only; v6.123: deterministic audio reload + hls.js pinned 1.5.13 + PMT-menu/probe fixes + Nxsha scale geometry replacing top-align, TEST only; v6.124: Nxsha frame inset (14px top/bottom) + landscape fallback (.lane-fs) for vidrift/rift/vidly + Nxsha landscape bottom-tap fix, TEST only; v6.125: Nxsha inset 14->28px + scale capped at 1.0 (layout width max(700, containerWidth)) + .lane-fs #botblock lifted 64px in landscape so Nova #btnFs no longer covers the embed's own fullscreen button, TEST only; v6.126: per-lane #btnFs placement — Nxsha same-row adjacent to its own button, Vidrift/Rift lifted above the bar, Vidly lift preserved, TEST only; v6.127: Nxsha same-row ABANDONED — Nxsha joins the Vidrift/Rift lift (96px in short landscape, 64px portrait) + landscape-only box extension (top -18px, height ch+54) so the header/bottom sit flush with the screen edges, TEST only; v6.128: Rift and Vidly lanes REMOVED entirely (his order 14:20 PKT — menu entries, embed-URL branches, sandbox/fallback entries, Vidly-only :not() lift rule); Vidrift stays, sandbox + lift + playback untouched, TEST only; v6.142: Elfura + Tgvid embed lanes added LAST (his order — theogpiratebot Server 1 + Server 3; TMDB-id embed URLs, no sandbox for the spike, phone verdict pending), TEST only; v6.143: Vidstuck + Zxcstream + VidFast + Bingr embed lanes added LAST (his order — theogpiratebot Server 2/Orion + Server 4 + Server 5 + hidden 7th lane; TMDB-id embed URLs, no sandbox for the spike, phone verdict pending; TV forms mirror the Elfura/Tgvid /tv/{id}/{s}/{e} convention — inferred, not source-evidenced), TEST only; v6.144: sandbox (Nxsha/Vidrift MWSGuy value) applied to all six TheOGPirateBot spike lanes — Elfura, Tgvid, Vidstuck, Zxcstream, VidFast, Bingr — his order, phone verdict pending), TEST only; v6.145: sandbox removed from Elfura + Vidstuck (his order — back to no sandbox; Tgvid, Zxcstream, VidFast, Bingr keep the MWSGuy sandbox), TEST only; v6.146: Zenix embed lane added LAST (movie-only spike — embed pattern from markup inspection 2026-12-09; TV form unknown, no TV branch; MWSGuy sandbox), TEST only; v6.147: grow-only session language union for native lanes (his order — menu only grows within a session, never freezes first-seen set; sessionStorage per title+lane; verify-on-select drop via failStream), TEST only; v6.150: Zxcstream + VidFast + Bingr REMOVED entirely (his order), TEST only; v6.151: Elfura joins the MWSGuy sandbox list (popup spike, phone verdict pending), TEST only; v6.152: ThugTV/Citadel resolve-only via onyx-resolve-spike /resolve.json + /resolve, TEST only; v6.153: PCR-PID fix + visible HLS error logging + preload slowFrag parity + stored-labels Audio menu, TEST only; v6.160: Poka + Falcon native lanes (client-side adapters ported from the phone-proven spike pages; Blob manifests only, TEST only); v6.160: Falcon AUDIO allowlist removed — all AUDIO renditions kept except commentary (Russian/Ukrainian fix), TEST only; v6.160: non-fatal HLS error toasts suppressed — only fatal errors toast (slow-lane stall noise fix), TEST only; v6.160: Falcon stream renamed [Multi-Audio] so the Audio menu lists hls.audioTracks renditions instead of one dead English row, TEST only; v6.160: Hindi-first default audio — MANIFEST_PARSED picks the Hindi rendition when present, else English, TEST only; v6.160: Hindi-first default audio also on the launcher-preload adopt path (helper runs on the preload instance + at adoption, same per-instance flag), TEST only; v6.160: Hindi-first default audio also on AUDIO_TRACKS_UPDATED in playPickedStream (late-arriving renditions, e.g. Falcon Russian-default fix), TEST only)) ============ */
 var SERVERS = [
   { id: "arenahls", name: "Arenaflix", lane: "native", rw: "thugtv", ds: "Native stream" },
   { id: "bolt",     name: "Bolt",     lane: "native", rw: "vidbolt", ds: "Native stream" },
@@ -2426,7 +2426,7 @@ function probeThugtv(){
     });
   }).catch(function(){ return { ok: false, streams: [], unreachable: true }; });
 }
-/* v6.159 (TEST player only): Poka + Falcon probes. Client-side
+/* v6.160 (TEST player only): Poka + Falcon probes. Client-side
    adapters ported in logic from the phone-proven spike pages (/poka
    and /falcon on onyx-resolve-spike, acct 6, 2026-12-11). Both build
    Blob manifests in the browser and return Blob URLs only: no /proxy
@@ -2721,7 +2721,7 @@ async function probeFalcon(){
     if (!mres.answered) return unreach;
     if (!mres.ok || mres.text.indexOf("#EXTM3U") !== 0) return dead;
     var master = mres.text;
-    /* Rewrite (v6.159): keep ALL AUDIO renditions, drop commentary
+    /* Rewrite (v6.160): keep ALL AUDIO renditions, drop commentary
        only, strip SUBTITLES lines, absolutize URIs. */
     var lines = master.split("\n");
     var out = [];
@@ -2866,7 +2866,7 @@ function readLangUnion(srvId){
     if (!raw) return [];
     var arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr.filter(function(s){ return s && typeof s.url === "string" && s.url && s.url.indexOf("blob:") !== 0; }); /* v6.159: Blob URLs are document-scoped — a persisted blob: URL from an earlier load can never play again, so it must never enter the union */
+    return arr.filter(function(s){ return s && typeof s.url === "string" && s.url && s.url.indexOf("blob:") !== 0; }); /* v6.160: Blob URLs are document-scoped — a persisted blob: URL from an earlier load can never play again, so it must never enter the union */
   } catch (e) { return []; }
 }
 function writeLangUnion(srvId, list){
@@ -2874,7 +2874,7 @@ function writeLangUnion(srvId, list){
 }
 function mergeLangUnion(srvId, fresh){
   var cached = readLangUnion(srvId), seen = {}, union = [], i, s;
-  /* v6.159: Blob URLs die with the document — fresh blob streams stay
+  /* v6.160: Blob URLs die with the document — fresh blob streams stay
      in the RETURNED union (live use from this probe answer) but are
      never WRITTEN to sessionStorage, and cached blob entries (dead
      after any reload) never merge in. readLangUnion already filters
@@ -4613,7 +4613,7 @@ var HLS_OPTS = { maxBufferLength: 30, renderTextTracksNatively: false,
   fragLoadingTimeOut: 8000, fragLoadingMaxRetry: 2, fragLoadingRetryDelay: 500, fragLoadingMaxRetryTimeout: 8000 };
 /* v6.153: visible HLS error logging (TEST only) — ERROR events were
    silent, so a stall showed only a spinner with no discriminating
-   evidence. v6.159: non-fatal errors are suppressed (slow lanes stall
+   evidence. v6.160: non-fatal errors are suppressed (slow lanes stall
    briefly and recover — those toasts were noise, not failures); only
    fatal errors toast. Fatal errors still fail over via the existing
    handlers below. */
@@ -4628,7 +4628,7 @@ function hlsErrLog(tag, data){
     toast("HLS " + tag + ": " + key);
   } catch (e) {}
 }
-/* v6.159: Hindi-first default audio (his order — Falcon is OK, default
+/* v6.160: Hindi-first default audio (his order — Falcon is OK, default
    Hindi, else English first). When a fresh HLS instance's manifest
    carries several audio renditions, start on the Hindi track when one
    exists, else the English track; otherwise leave hls.js's default
@@ -4638,7 +4638,7 @@ function hlsErrLog(tag, data){
    muxed/PMT lanes this could disturb carry zero EXT-X-MEDIA
    renditions, so the >1 guard skips them. The per-instance flag
    guards a re-fired MANIFEST_PARSED from overriding a later user
-   pick. v6.159: the helper takes an optional instance — the preload
+   pick. v6.160: the helper takes an optional instance — the preload
    instance passes itself (global hls is still null before adoption)
    and the adopt site passes none. The flag lives on the instance
    object, so it survives the preload-to-adopted handoff and the
@@ -4739,11 +4739,11 @@ function playPickedStream(st, pos, autoplay){
       /* v6.98: a selection made before this HLS instance existed (server
          switch) must reach the new instance's subtitle track. */
       try { var _sl = subTracks(); if (selectedSubIdx >= 0 && _sl[selectedSubIdx] && _sl[selectedSubIdx].kind === "hls" && hls) hls.subtitleTrack = _sl[selectedSubIdx].hi; } catch (e) {}
-      /* v6.159: Hindi-first default audio — see applyDefaultAudioPref. */
+      /* v6.160: Hindi-first default audio — see applyDefaultAudioPref. */
       applyDefaultAudioPref();
       refreshSettingsIfOpen();
     });
-    hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, refreshSettingsIfOpen);
+    hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function(){ applyDefaultAudioPref(); refreshSettingsIfOpen(); });
     hls.on(Hls.Events.LEVEL_SWITCHED, function(ev, data){
       try {
         if (hls.autoLevelEnabled) qualityLabel = "Auto";
@@ -4817,7 +4817,7 @@ function preloadNative(srvId, streams){
       if ($("launcher").classList.contains("hidden")) attemptPlay();
       qualityLabel = "Auto";
       bindTextTracks();
-      /* v6.159: Hindi-first default audio on the preload instance too —
+      /* v6.160: Hindi-first default audio on the preload instance too —
          the adopt path never enters playPickedStream, so without this
          an adopted load keeps hls.js's default track. Same helper,
          same per-instance flag: the adoption-time call no-ops once
@@ -5184,7 +5184,7 @@ function openPlayer(srvId, manual){
     var p = PROBE[srvId];
     if (usePre) {
       hls = preload.hls; preload = null;
-      /* v6.159: Hindi-first default audio on adopted loads — covers a
+      /* v6.160: Hindi-first default audio on adopted loads — covers a
          manifest that had not parsed yet when the preload handler ran
          (tracks empty then, flag unset); no-op when it already ran. */
       applyDefaultAudioPref();
