@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2026-12-01 19:25 PKT: v6.100 -->
-<title>Nova Player — v6.153</title>
+<title>Nova Player — v6.154</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -284,7 +284,16 @@ button:focus-visible,#seekTrack:focus-visible{outline:2px solid rgba(255,255,255
    Hls gets the playPickedStream slowFrag fragment relaxation
    (PID-filter loader kept); Audio menu renders from stored
    /resolve.json audioLabels when hls.audioTracks is empty (URL-switch
-   rows unchanged). Everything else untouched. */
+   rows unchanged). Everything else untouched.
+   v6.154 (Poka + Falcon lanes, TEST only): probePoka() and
+   probeFalcon() port the phone-proven spike adapters (/poka and
+   /falcon on onyx-resolve-spike) into native "Our servers" lanes —
+   Poka via the Vidrock API + published AES-GCM decode + candidate
+   validation, Falcon via /tmdb IMDb lookup + insertunit HTML text
+   + regex/bracket extraction + playlist rewrite. Both return Blob
+   manifests only (no /proxy leg, no raw upstream URL played);
+   Blob URLs are excluded from the session language union (they die
+   with the document). Everything else untouched. */
 #frm.nxsha-scale{transform-origin:0 0}
 /* v6.124: .lane-fs = the fullscreen fallback, extended from Nxsha-only
    (v6.121) to nxsha + vidrift (Rift/Vidly removed v6.128). Same mechanics: only
@@ -1463,7 +1472,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.153"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.154"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -1727,7 +1736,7 @@ function scheduleLogoRetry(){
    the $ assignment) — its __logoBucketData fast path calls applyLogoBucket
    -> paintLogo -> $() synchronously, which threw before $ existed. */
 
-/* ============ servers — 15 (Vidstuck embed removed v6.9: looked identical to our own player; Rivestream added v6.104, TEST only; Vidrift added v6.106, TEST only; Vidout, Rift, Vidly added v6.108, TEST only; Vidout removed, NetOut added v6.109, TEST only; fake-switch fix v6.110, TEST only; fake-switch resume/toast root-cause fix v6.111, TEST only; verified probes + one decision for all native lanes v6.112, TEST only; embed gate + unreachable retry v6.113, TEST only; NetOut removed v6.114, TEST only; ThugTV/Citadel lane added v6.115, TEST only; ThugTV fragment-retry relaxation v6.116, TEST only; ThugTV Velvet lane added v6.117 and removed v6.118, TEST only; Nxsha embed lane added v6.119, TEST only; language switching for native HLS lanes + Nxsha top-align/fullscreen fallback added v6.121, TEST only; v6.123: deterministic audio reload + hls.js pinned 1.5.13 + PMT-menu/probe fixes + Nxsha scale geometry replacing top-align, TEST only; v6.124: Nxsha frame inset (14px top/bottom) + landscape fallback (.lane-fs) for vidrift/rift/vidly + Nxsha landscape bottom-tap fix, TEST only; v6.125: Nxsha inset 14->28px + scale capped at 1.0 (layout width max(700, containerWidth)) + .lane-fs #botblock lifted 64px in landscape so Nova #btnFs no longer covers the embed's own fullscreen button, TEST only; v6.126: per-lane #btnFs placement — Nxsha same-row adjacent to its own button, Vidrift/Rift lifted above the bar, Vidly lift preserved, TEST only; v6.127: Nxsha same-row ABANDONED — Nxsha joins the Vidrift/Rift lift (96px in short landscape, 64px portrait) + landscape-only box extension (top -18px, height ch+54) so the header/bottom sit flush with the screen edges, TEST only; v6.128: Rift and Vidly lanes REMOVED entirely (his order 14:20 PKT — menu entries, embed-URL branches, sandbox/fallback entries, Vidly-only :not() lift rule); Vidrift stays, sandbox + lift + playback untouched, TEST only; v6.142: Elfura + Tgvid embed lanes added LAST (his order — theogpiratebot Server 1 + Server 3; TMDB-id embed URLs, no sandbox for the spike, phone verdict pending), TEST only; v6.143: Vidstuck + Zxcstream + VidFast + Bingr embed lanes added LAST (his order — theogpiratebot Server 2/Orion + Server 4 + Server 5 + hidden 7th lane; TMDB-id embed URLs, no sandbox for the spike, phone verdict pending; TV forms mirror the Elfura/Tgvid /tv/{id}/{s}/{e} convention — inferred, not source-evidenced), TEST only; v6.144: sandbox (Nxsha/Vidrift MWSGuy value) applied to all six TheOGPirateBot spike lanes — Elfura, Tgvid, Vidstuck, Zxcstream, VidFast, Bingr — his order, phone verdict pending), TEST only; v6.145: sandbox removed from Elfura + Vidstuck (his order — back to no sandbox; Tgvid, Zxcstream, VidFast, Bingr keep the MWSGuy sandbox), TEST only; v6.146: Zenix embed lane added LAST (movie-only spike — embed pattern from markup inspection 2026-12-09; TV form unknown, no TV branch; MWSGuy sandbox), TEST only; v6.147: grow-only session language union for native lanes (his order — menu only grows within a session, never freezes first-seen set; sessionStorage per title+lane; verify-on-select drop via failStream), TEST only; v6.150: Zxcstream + VidFast + Bingr REMOVED entirely (his order), TEST only; v6.151: Elfura joins the MWSGuy sandbox list (popup spike, phone verdict pending), TEST only; v6.152: ThugTV/Citadel resolve-only via onyx-resolve-spike /resolve.json + /resolve, TEST only; v6.153: PCR-PID fix + visible HLS error logging + preload slowFrag parity + stored-labels Audio menu, TEST only) ============ */
+/* ============ servers — 17 (Vidstuck embed removed v6.9: looked identical to our own player; Rivestream added v6.104, TEST only; Vidrift added v6.106, TEST only; Vidout, Rift, Vidly added v6.108, TEST only; Vidout removed, NetOut added v6.109, TEST only; fake-switch fix v6.110, TEST only; fake-switch resume/toast root-cause fix v6.111, TEST only; verified probes + one decision for all native lanes v6.112, TEST only; embed gate + unreachable retry v6.113, TEST only; NetOut removed v6.114, TEST only; ThugTV/Citadel lane added v6.115, TEST only; ThugTV fragment-retry relaxation v6.116, TEST only; ThugTV Velvet lane added v6.117 and removed v6.118, TEST only; Nxsha embed lane added v6.119, TEST only; language switching for native HLS lanes + Nxsha top-align/fullscreen fallback added v6.121, TEST only; v6.123: deterministic audio reload + hls.js pinned 1.5.13 + PMT-menu/probe fixes + Nxsha scale geometry replacing top-align, TEST only; v6.124: Nxsha frame inset (14px top/bottom) + landscape fallback (.lane-fs) for vidrift/rift/vidly + Nxsha landscape bottom-tap fix, TEST only; v6.125: Nxsha inset 14->28px + scale capped at 1.0 (layout width max(700, containerWidth)) + .lane-fs #botblock lifted 64px in landscape so Nova #btnFs no longer covers the embed's own fullscreen button, TEST only; v6.126: per-lane #btnFs placement — Nxsha same-row adjacent to its own button, Vidrift/Rift lifted above the bar, Vidly lift preserved, TEST only; v6.127: Nxsha same-row ABANDONED — Nxsha joins the Vidrift/Rift lift (96px in short landscape, 64px portrait) + landscape-only box extension (top -18px, height ch+54) so the header/bottom sit flush with the screen edges, TEST only; v6.128: Rift and Vidly lanes REMOVED entirely (his order 14:20 PKT — menu entries, embed-URL branches, sandbox/fallback entries, Vidly-only :not() lift rule); Vidrift stays, sandbox + lift + playback untouched, TEST only; v6.142: Elfura + Tgvid embed lanes added LAST (his order — theogpiratebot Server 1 + Server 3; TMDB-id embed URLs, no sandbox for the spike, phone verdict pending), TEST only; v6.143: Vidstuck + Zxcstream + VidFast + Bingr embed lanes added LAST (his order — theogpiratebot Server 2/Orion + Server 4 + Server 5 + hidden 7th lane; TMDB-id embed URLs, no sandbox for the spike, phone verdict pending; TV forms mirror the Elfura/Tgvid /tv/{id}/{s}/{e} convention — inferred, not source-evidenced), TEST only; v6.144: sandbox (Nxsha/Vidrift MWSGuy value) applied to all six TheOGPirateBot spike lanes — Elfura, Tgvid, Vidstuck, Zxcstream, VidFast, Bingr — his order, phone verdict pending), TEST only; v6.145: sandbox removed from Elfura + Vidstuck (his order — back to no sandbox; Tgvid, Zxcstream, VidFast, Bingr keep the MWSGuy sandbox), TEST only; v6.146: Zenix embed lane added LAST (movie-only spike — embed pattern from markup inspection 2026-12-09; TV form unknown, no TV branch; MWSGuy sandbox), TEST only; v6.147: grow-only session language union for native lanes (his order — menu only grows within a session, never freezes first-seen set; sessionStorage per title+lane; verify-on-select drop via failStream), TEST only; v6.150: Zxcstream + VidFast + Bingr REMOVED entirely (his order), TEST only; v6.151: Elfura joins the MWSGuy sandbox list (popup spike, phone verdict pending), TEST only; v6.152: ThugTV/Citadel resolve-only via onyx-resolve-spike /resolve.json + /resolve, TEST only; v6.153: PCR-PID fix + visible HLS error logging + preload slowFrag parity + stored-labels Audio menu, TEST only; v6.154: Poka + Falcon native lanes (client-side adapters ported from the phone-proven spike pages; Blob manifests only, TEST only)) ============ */
 var SERVERS = [
   { id: "arenahls", name: "Arenaflix", lane: "native", rw: "thugtv", ds: "Native stream" },
   { id: "bolt",     name: "Bolt",     lane: "native", rw: "vidbolt", ds: "Native stream" },
@@ -1735,6 +1744,8 @@ var SERVERS = [
   { id: "castle",   name: "Prime",    lane: "native", rw: "castletv", ds: "Native stream" },
   { id: "rivestream", name: "Rivestream", lane: "native", rw: "rivestream", ds: "Native stream" },
   { id: "thugtv", name: "ThugTV", lane: "native", rw: "thugtvapi", ds: "Native stream" },
+  { id: "poka", name: "Poka", lane: "native", rw: "poka", ds: "Native stream" },
+  { id: "falcon", name: "Falcon", lane: "native", rw: "falcon", ds: "Native stream" },
   { id: "hindi",    name: "Vega", lane: "embed", ds: "Embed player" },
   { id: "cinesrc",  name: "Apex", lane: "embed", ds: "Alternative" },
   { id: "vidcore",  name: "Onyx", lane: "embed", ds: "Alternative" },
@@ -2415,12 +2426,368 @@ function probeThugtv(){
     });
   }).catch(function(){ return { ok: false, streams: [], unreachable: true }; });
 }
+/* v6.154 (TEST player only): Poka + Falcon probes. Client-side
+   adapters ported in logic from the phone-proven spike pages (/poka
+   and /falcon on onyx-resolve-spike, acct 6, 2026-12-11). Both build
+   Blob manifests in the browser and return Blob URLs only: no /proxy
+   leg, no raw upstream URL is ever played. Poka: Vidrock API +
+   published AES-GCM decode + candidate validation. Falcon: /tmdb
+   IMDb lookup + insertunit HTML text + regex/bracket extraction +
+   playlist rewrite. Labels are provider claims only, never verified
+   speech. A fetch that never answers is unreachable; an answered
+   fetch with no usable stream is a resolved dead answer. */
+function spkFetchText(url, ms){
+  return new Promise(function(resolve){
+    var ctl = null; try { ctl = new AbortController(); } catch (e) {}
+    var done = false;
+    function settle(v){ if (done) return; done = true; clearTimeout(to); resolve(v); }
+    var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch (e) {} settle({ answered: false }); }, ms || 10000);
+    var opts = { credentials: "omit", cache: "no-store" };
+    if (ctl) opts.signal = ctl.signal;
+    fetch(url, opts).then(function(r){
+      return r.text().then(function(t){ settle({ answered: true, ok: r.ok, status: r.status, text: t }); }).catch(function(){ settle({ answered: false }); });
+    }).catch(function(){ settle({ answered: false }); });
+  });
+}
+function spkFetchJson(url, ms){
+  return spkFetchText(url, ms).then(function(r){
+    if (!r.answered) return r;
+    var d = null;
+    try { d = JSON.parse(r.text); } catch (e) { d = null; }
+    r.data = d; return r;
+  });
+}
+/* /tmdb lookup, same bases/order as ThugTV chunk 5617: the bare
+   route first, then the /api route. Returns {answered, data}. */
+async function spkFetchTmdb(kind, id){
+  var bases = ["https://thugtv.cc", "https://thugtv.cc/api"];
+  var path = "/tmdb/" + kind + "/" + id;
+  var anyAnswered = false;
+  for (var b = 0; b < bases.length; b++) {
+    var r = await spkFetchJson(bases[b] + path, 8000);
+    if (r.answered) {
+      anyAnswered = true;
+      if (r.ok && r.data) return { answered: true, data: r.data };
+    }
+  }
+  return { answered: anyAnswered, data: null };
+}
+/* /tmdb metadata for Poka validation: same path order as the spike
+   (base path, then the TV season path). First answering JSON wins. */
+async function spkFetchMeta(kind, id, season){
+  var paths = ["/tmdb/" + kind + "/" + id];
+  if (kind === "tv") paths.push("/tmdb/tv/" + id + "/season/" + season);
+  var bases = ["https://thugtv.cc", "https://thugtv.cc/api"];
+  for (var b = 0; b < bases.length; b++) {
+    for (var p = 0; p < paths.length; p++) {
+      var r = await spkFetchJson(bases[b] + paths[p], 8000);
+      if (r.answered && r.ok && r.data) return r.data;
+    }
+  }
+  return null;
+}
+/* ---- Poka (Vidrock API) ---- */
+/* Published constants from ThugTV's own shipped JS (chunk 5617, Poka
+   module): language map, CDN-host allowlist, bandwidth/resolution
+   tables. */
+var POKA_API = "https://vidrock.net/api";
+var POKA_LANGMAP = {english:"en",hindi:"hi",tamil:"ta",telugu:"te",kannada:"kn",malayalam:"ml",bengali:"bn",marathi:"mr",punjabi:"pa",gujarati:"gu",urdu:"ur",spanish:"es",french:"fr",german:"de",italian:"it",portuguese:"pt",russian:"ru",arabic:"ar",turkish:"tr",japanese:"ja",korean:"ko",chinese:"zh"};
+var POKA_HOST_RE = /(?:^|\.)(?:hscow\.com|fcxmb\.com)$/i;
+var POKA_BW = {2160:12000000, 1080:5000000, 720:2500000, 480:1200000, 360:700000, 0:2000000};
+var POKA_RES = {2160:3840, 1080:1920, 720:1280, 480:854, 360:640};
+var POKA_KEEP_LANGS = {en:1, hi:1, ta:1, te:1, kn:1, ml:1, bn:1, mr:1};
+var pokaKeyPromise = null;
+function pokaGetKey(){
+  if (pokaKeyPromise) return pokaKeyPromise;
+  /* 32-byte AES-GCM key constant, published verbatim in ThugTV's
+     shipped Poka module — same constant the spike page uses. */
+  var hex = "7f3e9c2a8b5d1f4e6a9c3b7d2e5f8a1c4b6d9e2f5a8c1b4d7e9f2a5c8b1d4e7f";
+  var bytes = new Uint8Array(hex.match(/../g).map(function(h){ return parseInt(h, 16); }));
+  pokaKeyPromise = crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["decrypt"]);
+  return pokaKeyPromise;
+}
+async function pokaDecryptUrl(cipher){
+  var t = cipher.replace(/-/g, "+").replace(/_/g, "/");
+  var b64 = t + "===".slice((t.length + 3) % 4);
+  var bin = atob(b64);
+  var n = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) n[i] = bin.charCodeAt(i);
+  if (n.length < 28) throw new Error("short ciphertext");
+  var key = await pokaGetKey();
+  var pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: n.slice(0, 12) }, key, n.slice(12));
+  return new TextDecoder().decode(pt);
+}
+function pokaHeightOf(u){
+  try {
+    var p = new URL(u).pathname;
+    var m = p.match(/\/(2160|1080|720|480|360)\//) || p.match(/(2160|1080|720|480|360)p?(?=\/)/i);
+    return m ? Number(m[1]) : 0;
+  } catch (e) { return 0; }
+}
+function pokaPlaylistDuration(text){
+  if (text.trimStart().indexOf("#EXTM3U") !== 0) return 0;
+  var total = 0;
+  var lines = text.split("\n");
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].indexOf("#EXTINF:") === 0) total += parseFloat(lines[i].slice(8)) || 0;
+  }
+  return total;
+}
+async function probePoka(){
+  var dead = { ok: false, streams: [], unreachable: false };
+  var unreach = { ok: false, streams: [], unreachable: true };
+  try {
+    if (!window.crypto || !crypto.subtle || !window.Blob || !window.URL || !URL.createObjectURL) return unreach;
+    var kind = MEDIA_TYPE === "tv" ? "tv" : "movie";
+    var apiUrl = kind === "tv"
+      ? POKA_API + "/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE
+      : POKA_API + "/movie/" + MEDIA_TMDB;
+    var res = await spkFetchText(apiUrl, 10000);
+    if (!res.answered) return unreach;
+    if (!res.ok) return dead;
+    var data = null;
+    try { data = JSON.parse(res.text); } catch (e) { return dead; }
+    if (!data || typeof data !== "object") return dead;
+    var names = Object.keys(data);
+    var decoded = [];
+    for (var i = 0; i < names.length; i++) {
+      var entry = data[names[i]];
+      if (!entry || typeof entry.url !== "string" || !entry.url) continue;
+      var plain;
+      try { plain = await pokaDecryptUrl(entry.url); } catch (e) { continue; }
+      var u;
+      try { u = new URL(plain); } catch (e) { continue; }
+      if (u.protocol !== "https:" || !POKA_HOST_RE.test(u.hostname)) continue;
+      var a = String(entry.language || "").trim();
+      var lang = POKA_LANGMAP[a.toLowerCase()] || (a ? a.slice(0, 2).toLowerCase() : "und");
+      decoded.push({ name: names[i], lang: lang, label: a || "Original", url: plain, height: pokaHeightOf(plain) });
+    }
+    if (!decoded.length) return dead;
+    var meta = await spkFetchMeta(kind, MEDIA_TMDB, MEDIA_SEASON);
+    var minutes = 0, origLang = "en";
+    if (meta) {
+      minutes = Number(meta.runtime || 0) || 0;
+      origLang = String(meta.original_language || "en").toLowerCase();
+    }
+    var kept = [];
+    var results = await Promise.all(decoded.map(function(c){
+      return spkFetchText(c.url, 10000).then(function(r){
+        if (!r.answered || !r.ok) return null;
+        var dur = pokaPlaylistDuration(r.text);
+        var floor = minutes ? Math.min(600, 60 * minutes * 0.6) : 60;
+        if (dur < floor) return null;
+        if (meta) {
+          if (origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
+          if (minutes > 0 && Math.abs(dur / 60 - minutes) > Math.max(6, 0.2 * minutes)) return null;
+        }
+        return { c: c, dur: dur };
+      }).catch(function(){ return null; });
+    }));
+    results.forEach(function(x){ if (x) kept.push(x); });
+    if (!kept.length) return dead;
+    var langs = [];
+    kept.forEach(function(x){ if (langs.indexOf(x.c.lang) < 0) langs.push(x.c.lang); });
+    var list = langs.map(function(lang){
+      var variants = kept.filter(function(x){ return x.c.lang === lang; })
+        .map(function(x){ return x.c; })
+        .sort(function(a, b){ return b.height - a.height; });
+      var lines = ["#EXTM3U", "#EXT-X-VERSION:3"];
+      variants.forEach(function(v){
+        var resPart = v.height ? ",RESOLUTION=" + POKA_RES[v.height] + "x" + v.height : "";
+        lines.push("#EXT-X-STREAM-INF:BANDWIDTH=" + (POKA_BW[v.height] || POKA_BW[0]) + resPart);
+        lines.push(v.url);
+      });
+      var blob = new Blob([lines.join("\n") + "\n"], { type: "application/vnd.apple.mpegurl" });
+      var maxH = Math.max.apply(null, variants.map(function(v){ return v.height; }));
+      return { url: URL.createObjectURL(blob), name: "[" + variants[0].label + "]", quality: maxH ? maxH + "p" : "", format: "hls", subtitles: [], slowFrag: true };
+    });
+    return verifyStreamList(list, 3000).then(function(v){
+      if (v.verified) return { ok: true, streams: list, raw: { poka: true, langs: langs } };
+      if (v.anyUnanswered) return unreach;
+      return dead;
+    });
+  } catch (e) { return unreach; }
+}
+/* ---- Falcon (insertunit) ---- */
+var FALCON_PRESETS = { "movie:550": "tt0137523", "tv:1396": "tt0903747" };
+function falconParseAttrs(line){
+  var out = {};
+  var re = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g, m;
+  while ((m = re.exec(line)) !== null) out[m[1]] = m[2].replace(/^"|"$/g, "");
+  return out;
+}
+function falconAbsolutize(uri, base){
+  try { return new URL(uri, base).toString(); } catch (e) { return uri; }
+}
+/* Balanced-bracket array parser mirroring ThugTV chunk 5617 s():
+   scans from the "[" at startIdx, string-aware with backslash
+   escapes, JSON.parses the balanced slice. Null on failure. */
+function falconExtractBracketArray(text, startIdx){
+  var depth = 0, inStr = false;
+  for (var a = startIdx; a < text.length; a++) {
+    var ch = text.charAt(a);
+    if (inStr) {
+      if (ch === "\\") a++;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"') inStr = true;
+    else if (ch === "[") depth++;
+    else if (ch === "]") {
+      depth--;
+      if (depth === 0) {
+        try { return JSON.parse(text.slice(startIdx, a + 1)); } catch (e) { return null; }
+      }
+    }
+  }
+  return null;
+}
+function falconStringArray(v){
+  if (!Array.isArray(v)) return [];
+  return v.map(function(e){ return typeof e === "string" ? e : ""; });
+}
+/* Movie branch, mirroring chunk 5617: hls:"...", cc:[...], "names":[...] */
+function falconExtractMovie(text){
+  var m = text.match(/\bhls:\s*"([^"]+)"/);
+  if (!m) return null;
+  var n = text.search(/\bcc:\s*\[/);
+  var cc = n >= 0 ? falconExtractBracketArray(text, text.indexOf("[", n)) : null;
+  var a = text.search(/"names":\s*\[/);
+  var names = a >= 0 ? falconExtractBracketArray(text, text.indexOf("[", a)) : null;
+  return { hls: m[1], cc: Array.isArray(cc) ? cc : [], names: falconStringArray(names) };
+}
+/* TV branch, mirroring chunk 5617: seasons:[{season, blocked,
+   episodes:[{episode, hls, cc, audio:{names}}]}] */
+function falconExtractTv(text, seasonNum, episodeNum){
+  var i = text.search(/\bseasons:\s*\[/);
+  if (i < 0) return null;
+  var seasons = falconExtractBracketArray(text, text.indexOf("[", i));
+  if (!Array.isArray(seasons)) return null;
+  var d = null;
+  for (var k = 0; k < seasons.length; k++) {
+    var se = seasons[k];
+    if (se && Number(se.season) === seasonNum && !se.blocked) { d = se; break; }
+  }
+  if (!d || !Array.isArray(d.episodes)) return null;
+  var f = null;
+  for (var j = 0; j < d.episodes.length; j++) {
+    var ep = d.episodes[j];
+    if (ep && Number(ep.episode) === episodeNum) { f = ep; break; }
+  }
+  if (f && typeof f.hls === "string" && f.hls) {
+    return { hls: f.hls, cc: Array.isArray(f.cc) ? f.cc : [], names: falconStringArray(f.audio && f.audio.names) };
+  }
+  return null;
+}
+function falconRewriteVariant(text, base){
+  return text.split("\n").map(function(line){
+    var t = line.trim();
+    if (!t || t.charAt(0) === "#") {
+      if (t.indexOf("URI=") >= 0) {
+        return line.replace(/URI="[^"]*"/, function(m){
+          var u = m.slice(5, -1);
+          return 'URI="' + falconAbsolutize(u, base) + '"';
+        });
+      }
+      return line;
+    }
+    return falconAbsolutize(line, base);
+  }).join("\n");
+}
+async function probeFalcon(){
+  var dead = { ok: false, streams: [], unreachable: false };
+  var unreach = { ok: false, streams: [], unreachable: true };
+  try {
+    if (!window.Blob || !window.URL || !URL.createObjectURL) return unreach;
+    var kind = MEDIA_TYPE === "tv" ? "tv" : "movie";
+    var key = kind + ":" + MEDIA_TMDB;
+    var imdb = FALCON_PRESETS[key] || null;
+    var origLang = "en";
+    if (!imdb) {
+      var lk = await spkFetchTmdb(kind, MEDIA_TMDB);
+      if (lk.data) {
+        imdb = lk.data.imdb_id || (lk.data.external_ids && lk.data.external_ids.imdb_id) || null;
+        if (lk.data.original_language) origLang = String(lk.data.original_language).toLowerCase();
+      }
+      if (!imdb) return lk.answered ? dead : unreach;
+    }
+    var apiUrl = "https://api.insertunit.ws/embed/imdb/" + imdb;
+    var res = await spkFetchText(apiUrl, 15000);
+    if (!res.answered) return unreach;
+    if (!res.ok) return dead;
+    /* The endpoint returns an HTML player page, NOT JSON. Extract
+       hls/cc/names from the text exactly as ThugTV chunk 5617 does. */
+    var data = (kind === "tv") ? falconExtractTv(res.text, MEDIA_SEASON, MEDIA_EPISODE) : falconExtractMovie(res.text);
+    if (!data || !data.hls) return dead;
+    var mres = await spkFetchText(data.hls, 15000);
+    if (!mres.answered) return unreach;
+    if (!mres.ok || mres.text.indexOf("#EXTM3U") !== 0) return dead;
+    var master = mres.text;
+    /* Rewrite: keep only AUDIO renditions in [original_language, hi,
+       en], drop commentary, strip SUBTITLES lines, absolutize URIs. */
+    var allowed = {};
+    allowed[origLang] = true; allowed["hi"] = true; allowed["en"] = true;
+    var lines = master.split("\n");
+    var out = [];
+    var maxH = 0;
+    for (var k = 0; k < lines.length; k++) {
+      var line = lines[k];
+      if (line.indexOf("#EXT-X-MEDIA") === 0) {
+        var attrs = falconParseAttrs(line);
+        if ((attrs["TYPE"] || "").toUpperCase() === "SUBTITLES") continue;
+        if ((attrs["TYPE"] || "").toUpperCase() === "AUDIO") {
+          var lang = (attrs["LANGUAGE"] || "").toLowerCase().split("-")[0];
+          var nm = (attrs["NAME"] || "").toLowerCase();
+          if (nm.indexOf("commentary") >= 0) continue;
+          if (lang && !allowed[lang] && nm.indexOf("english") < 0 && nm.indexOf("hindi") < 0 && nm.indexOf("original") < 0) continue;
+        }
+        if (attrs["URI"]) line = line.replace(/URI="[^"]*"/, 'URI="' + falconAbsolutize(attrs["URI"], data.hls) + '"');
+        out.push(line);
+        continue;
+      }
+      if (line.indexOf("#EXT-X-STREAM-INF") === 0) {
+        line = line.replace(/,SUBTITLES="[^"]*"/g, "");
+        var resM = /RESOLUTION=\d+x(\d+)/.exec(line);
+        if (resM && Number(resM[1]) > maxH) maxH = Number(resM[1]);
+        out.push(line);
+        var next = lines[k + 1] || "";
+        if (next && next.charAt(0) !== "#") {
+          var absUri = falconAbsolutize(next.trim(), data.hls);
+          var vres = await spkFetchText(absUri, 10000);
+          if (vres.answered && vres.ok && vres.text.indexOf("#EXTM3U") === 0) {
+            out.push(URL.createObjectURL(new Blob([falconRewriteVariant(vres.text, absUri)], { type: "application/vnd.apple.mpegurl" })));
+          } else {
+            out.push(absUri);
+          }
+          k++;
+        }
+        continue;
+      }
+      out.push(line);
+    }
+    /* Subtitles rebuilt from the cc array (.vtt entries only, as in
+       the spike page). */
+    var subs = [];
+    (data.cc || []).forEach(function(entry){
+      var url = (typeof entry === "string") ? entry : (entry.url || entry.file || entry.src || "");
+      var clang = (entry && (entry.language || entry.lang || entry.code)) || "";
+      var label = (entry && (entry.label || entry.name)) || clang || "subtitle";
+      if (url && /\.vtt(\?|$)/i.test(url)) subs.push({ url: url, lang: String(clang).toLowerCase().split("-")[0] || "en", label: label });
+    });
+    var stream = { url: URL.createObjectURL(new Blob([out.join("\n")], { type: "application/vnd.apple.mpegurl" })), name: "[" + prettyLang("", origLang) + "]", quality: maxH >= 2160 ? "4K" : (maxH ? maxH + "p" : "Auto"), format: "hls", subtitles: subs, slowFrag: true };
+    return verifyStreamList([stream], 3000).then(function(v){
+      if (v.verified) return { ok: true, streams: [stream], raw: { falcon: true, imdb: imdb } };
+      if (v.anyUnanswered) return unreach;
+      return dead;
+    });
+  } catch (e) { return unreach; }
+}
 function fetchJSONProxy(url, ms){ return fetchJSON(WORKER + encodeURIComponent(url), ms); }
 function probeRWInner(srv, bust, onProgress){
   var provider = srv.rw;
   if (provider === "thugtv") return probeArenaHls();
   if (provider === "rivestream") return probeRivestream(onProgress);
   if (provider === "thugtvapi") return probeThugtv();
+  if (provider === "poka") return probePoka();
+  if (provider === "falcon") return probeFalcon();
   var url;
   if (provider === "moviebox") url = streamsUrl(VELVET_API, provider);
   else url = streamsUrl(CASTLE_API, provider);
@@ -2503,7 +2870,7 @@ function readLangUnion(srvId){
     if (!raw) return [];
     var arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr.filter(function(s){ return s && typeof s.url === "string" && s.url; });
+    return arr.filter(function(s){ return s && typeof s.url === "string" && s.url && s.url.indexOf("blob:") !== 0; }); /* v6.154: Blob URLs are document-scoped — a persisted blob: URL from an earlier load can never play again, so it must never enter the union */
   } catch (e) { return []; }
 }
 function writeLangUnion(srvId, list){
@@ -2511,10 +2878,16 @@ function writeLangUnion(srvId, list){
 }
 function mergeLangUnion(srvId, fresh){
   var cached = readLangUnion(srvId), seen = {}, union = [], i, s;
-  for (i = 0; i < cached.length; i++) { s = cached[i]; if (s.url && !seen[s.url]) { seen[s.url] = true; union.push(s); } }
+  /* v6.154: Blob URLs die with the document — fresh blob streams stay
+     in the RETURNED union (live use from this probe answer) but are
+     never WRITTEN to sessionStorage, and cached blob entries (dead
+     after any reload) never merge in. readLangUnion already filters
+     persisted blob URLs; the write below filters the fresh ones. */
+  function isBlob(u){ return typeof u === "string" && u.indexOf("blob:") === 0; }
+  for (i = 0; i < cached.length; i++) { s = cached[i]; if (s.url && !isBlob(s.url) && !seen[s.url]) { seen[s.url] = true; union.push(s); } }
   for (i = 0; i < fresh.length; i++) { s = fresh[i]; if (s && s.url && !seen[s.url]) { seen[s.url] = true; union.push(s); } }
   union = sortProbeStreams(union);
-  writeLangUnion(srvId, union);
+  writeLangUnion(srvId, union.filter(function(x){ return x && !isBlob(x.url); }));
   return union;
 }
 function dropLangUnionEntry(srvId, url){
