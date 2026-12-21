@@ -1746,6 +1746,7 @@ var SERVERS = [
   { id: "thugtv", name: "ThugTV", lane: "native", rw: "thugtvapi", ds: "Native stream" },
   { id: "poka", name: "Poka", lane: "native", rw: "poka", ds: "Native stream" },
   { id: "falcon", name: "Falcon", lane: "native", rw: "falcon", ds: "Native stream" },
+  { id: "aniflow", name: "AniFlow", lane: "native", rw: "aniflow", ds: "Native stream" },
   { id: "hindi",    name: "Vega", lane: "embed", ds: "Embed player" },
   { id: "cinesrc",  name: "Apex", lane: "embed", ds: "Alternative" },
   { id: "vidcore",  name: "Onyx", lane: "embed", ds: "Alternative" },
@@ -2776,6 +2777,29 @@ async function probeFalcon(){
     });
   } catch (e) { return unreach; }
 }
+async function probeAniFlow(){
+  var dead = { ok: false, streams: [], unreachable: false };
+  var unreach = { ok: false, streams: [], unreachable: true };
+  try {
+    var kind = MEDIA_TYPE === "tv" ? "tv" : "movie";
+    var apiUrl = "https://thugtv-proxy.virtualsipra01.workers.dev/api/test-aniflow?type=" + kind + "&id=" + MEDIA_TMDB + "&s=" + MEDIA_SEASON + "&e=" + MEDIA_EPISODE;
+    var res = await spkFetchText(apiUrl, 12000);
+    if (!res.answered) return unreach;
+    if (!res.ok) return dead;
+    var data = null;
+    try { data = JSON.parse(res.text); } catch (e) { return dead; }
+    if (!data || !data.ok || !data.stream) return dead;
+    var audios = (data.audios && data.audios.length) ? data.audios : [{ language: data.language || "English", server: data.server, quality: data.quality, stream: data.stream, subtitles: [] }];
+    var streams = audios.map(function(a){
+      return { url: a.stream, name: "[" + (a.language || "Audio") + "]", quality: a.quality || "Auto", format: "hls",
+        subtitles: (a.subtitles || []).map(function(s){ return { url: s.url || "", lang: s.lang || "", label: s.label || "" }; }).filter(function(s){ return !!s.url; }) };
+    });
+    var v = await verifyStreamList(streams, 4000);
+    if (v.verified) return { ok: true, streams: streams, raw: data };
+    if (v.anyUnanswered) return unreach;
+    return dead;
+  } catch (e) { return unreach; }
+}
 function fetchJSONProxy(url, ms){ return fetchJSON(WORKER + encodeURIComponent(url), ms); }
 function probeRWInner(srv, bust, onProgress){
   var provider = srv.rw;
@@ -2784,6 +2808,7 @@ function probeRWInner(srv, bust, onProgress){
   if (provider === "thugtvapi") return probeThugtv();
   if (provider === "poka") return probePoka();
   if (provider === "falcon") return probeFalcon();
+  if (provider === "aniflow") return probeAniFlow();
   var url;
   if (provider === "moviebox") url = streamsUrl(VELVET_API, provider);
   else url = streamsUrl(CASTLE_API, provider);
