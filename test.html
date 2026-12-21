@@ -2794,10 +2794,13 @@ async function probeAniFlow(){
       return { url: a.stream, name: "[" + (a.language || "Audio") + "]", quality: a.quality || "Auto", format: a.format || "hls", slowFrag: true,
         subtitles: (a.subtitles || []).map(function(s){ return { url: s.url || "", lang: s.lang || "", label: s.label || "" }; }).filter(function(s){ return !!s.url; }) };
     });
-    var v = await verifyStreamList(streams, 4000);
-    if (v.verified) return { ok: true, streams: streams, raw: data };
-    if (v.anyUnanswered) return unreach;
-    return dead;
+    /* AniFlow click fix (2026-12-21): API jawab hi kaafi hai — direct
+       MP4 streams par fetch-verify timeout/CORS se lane unreachable
+       ho jati thi aur manual AniFlow click doosre server par failover
+       kar deta tha. <video> ko MP4 ke liye CORS nahi chahiye; asal
+       playback error failStream sambhalta hai (sirf AniFlow ke andar). */
+    if (!streams.length || !streams[0].url) return dead;
+    return { ok: true, streams: streams, raw: data };
   } catch (e) { return unreach; }
 }
 function fetchJSONProxy(url, ms){ return fetchJSON(WORKER + encodeURIComponent(url), ms); }
@@ -3684,6 +3687,10 @@ var v113UnreachDone = {};
    is deferred, not dead: when its probe lands ok while no server is
    playing yet and the user has not picked manually, it is adopted. */
 var chainActive = false, deferredLanes = {}, adoptedDeferred = {};
+/* AniFlow click fix: manual AniFlow pick lock — auto chain / deferred
+   adoption / failover kabhi doosra server nahi chalayega jab tak user
+   khud doosra server na chune. */
+var manualLockServer = null;
 /* v6.71: LANE_DEAD = proven unplayable for THIS title/episode — the panel
    cross. Set only at a decision point (probe empty after retry, every
    stream failed, dead embed), never on a mere probe reading; cleared
@@ -3792,6 +3799,7 @@ document.addEventListener("visibilitychange", function(){
 });
 function maybeAdoptDeferred(srvId, r){
   try {
+    if (manualLockServer) return; /* manual AniFlow lock — deferred lane steal nahi karegi */
     if (!chainActive || !r || !r.ok || !r.streams || !r.streams.length) return;
     if (!deferredLanes[srvId] || adoptedDeferred[srvId]) return;
     if (typeof curServer !== "undefined" && curServer === srvId) return;
@@ -5162,6 +5170,15 @@ function nextFailoverCandidate(failedId){
   return null;
 }
 function failoverFrom(failedId, why){
+  /* AniFlow click fix: manual AniFlow pick par fallback BAND — doosra
+     server auto nahi chalega. AniFlow hi selected rahega, panel khul
+     jayega taake user dobara AniFlow tap kare ya khud server chune. */
+  if (manualLockServer === "aniflow" && failedId === "aniflow") {
+    chainActive = false; failoverToast = false; showSpin(false);
+    toast((why ? why + " — " : "") + "AniFlow hi selected hai, doosra server nahi chalaya. Dobara AniFlow tap karo.", 6000);
+    renderSrvPanel(); openPop("srvPanel");
+    return;
+  }
   chainActive = true;
   failoverToast = true; /* v6.110: a failover is in flight — the first 'playing' event names the server that actually lands. v6.111: failStream re-arms it on every failure too, so an intermediate 'playing' from a dying stream can never spend the toast for the stream that finally lands; the landed toast lasts 5s and is only ever overwritten by a LATER failure's Trying toast. */
   var next = nextFailoverCandidate(failedId);
@@ -5176,7 +5193,13 @@ function failoverFrom(failedId, why){
 }
 function openPlayer(srvId, manual){
   harvestOpenSubs(); /* v6.101: OpenSubtitles metadata list starts on title load (guarded per episode); VTTs fetch only on selection */
-  if (manual) chainActive = false; /* a manual pick ends the auto chain */
+  if (manual) {
+    chainActive = false; /* a manual pick ends the auto chain */
+    manualLockServer = (srvId === "aniflow") ? "aniflow" : null;
+    if (srvId === "aniflow") { try { toast("AniFlow selected — sirf AniFlow chalega", 3000); } catch(e){} }
+  } else if (manualLockServer && srvId !== manualLockServer) {
+    return; /* auto chain manual AniFlow pick ko steal nahi kar sakti */
+  }
   /* v6.33: adopt a launcher preload for this server when present — the
      stream is already loading/buffered, so no second load happens. */
   var usePre = preload && preload.srvId === srvId && !hlsFailed;
