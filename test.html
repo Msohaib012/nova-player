@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="referrer" content="no-referrer"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://thugtv-proxy.virtualsipra01.workers.dev" crossorigin>
+<link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
+<link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2026-12-01 19:25 PKT: v6.100 -->
 <title>Nova Player — v6.160</title>
@@ -4038,6 +4041,7 @@ function proxyVttUrl(url){
   try {
     if (!url || typeof url !== "string") return url;
     if (url.indexOf("/api/subvtt?url=") >= 0) return url;
+    if (/^https:\/\/api\.aniflow\.cc\//i.test(url)) return url; /* AniFlow subs direct VTT + CORS *; arenaflix subvtt proxy in par 403 deta hai (2026-12-21 saboot) */
     if (!/^https?:\/\//i.test(url)) return url;
     return subsApiBase() + "/api/subvtt?url=" + encodeURIComponent(url);
   } catch (e) { return url; }
@@ -4794,6 +4798,7 @@ function playPickedStream(st, pos, autoplay){
     });
   } else {
     try { video.referrerPolicy = "no-referrer"; } catch(e){} /* AniFlow MP4 host kisi bhi Referer par 429 deta hai — seek/language fix */
+    try { video.preload = "auto"; } catch(e){} /* MP4 buffering kam: browser aage buffer kare */
     video.src = st.url;
     var h = function(){
       video.removeEventListener("loadedmetadata", h);
@@ -6073,8 +6078,13 @@ function subFlagCc(label, lang){
   var code = (l || (label || "").replace(/[^a-zA-Z]/g, "").substring(0, 2) || "??").substring(0, 2).toUpperCase();
   return { cc: null, code: code };
 }
-/* v6.133: inline flag SVGs (flagcdn, fetched 2026-12-07; es/hr/sa/pt omitted: full-detail emblem SVGs 10KB-153KB each, those rows use the code chip). No network requests at render time. */
+/* v6.133: inline flag SVGs (flagcdn, fetched 2026-12-07; es/hr/sa/pt/br simplified inline 2026-12-21 (full emblem SVGs oversize), baaki code chip). No network requests at render time. */
 var FLAG_SVG = {
+  "es": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#AA151B\" d=\"M0 0h3v2H0z\"/><path fill=\"#F1BF00\" d=\"M0 .5h3v1H0z\"/></svg>",
+  "pt": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#DA291C\" d=\"M0 0h3v2H0z\"/><path fill=\"#046A38\" d=\"M0 0h1.2v2H0z\"/><circle cx=\"1.2\" cy=\"1\" r=\".34\" fill=\"#FFE900\"/></svg>",
+  "br": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#009739\" d=\"M0 0h3v2H0z\"/><path fill=\"#FEDD00\" d=\"M1.5.18 2.82 1 1.5 1.82.18 1z\"/><circle cx=\"1.5\" cy=\"1\" r=\".42\" fill=\"#012169\"/></svg>",
+  "sa": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#165D31\" d=\"M0 0h3v2H0z\"/><path fill=\"#fff\" d=\"M.55.62h1.9v.16H.55zM.7 1.28h1.6v.12H.7z\"/></svg>",
+  "hr": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#171796\" d=\"M0 0h3v2H0z\"/><path fill=\"#fff\" d=\"M0 0h3v1.34H0z\"/><path fill=\"#E8112D\" d=\"M0 0h3v.67H0z\"/></svg>",
   "bd": "<svg preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 6\"><path fill=\"#006a4e\" d=\"M0 0h10v6H0z\"/><circle cx=\"4.5\" cy=\"3\" r=\"2\" fill=\"#f42a41\"/></svg>",
   "cn": "<svg viewBox=\"0 0 900 600\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path fill=\"#EE1C25\" d=\"M0 0h900v600H0\"/><g transform=\"matrix(3 0 0 3 150 150)\"><path id=\"a\" fill=\"#FF0\" d=\"m0-30 17.634 54.27-46.166-33.54h57.064l-46.166 33.54Z\"/></g><use xlink:href=\"#a\" transform=\"rotate(23.036 2.784 766.082)\"/><use xlink:href=\"#a\" transform=\"rotate(45.87 38.201 485.396)\"/><use xlink:href=\"#a\" transform=\"rotate(69.945 29.892 362.328)\"/><use xlink:href=\"#a\" transform=\"rotate(20.66 -590.66 957.955)\"/></svg>",
   "cz": "<svg viewBox=\"0 0 900 600\" preserveAspectRatio=\"xMidYMid slice\" version=\"1.0\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#d7141a\" d=\"M0 0h900v600H0z\"/><path fill=\"#fff\" d=\"M0 0h900v300H0z\"/><path d=\"M450 300 0 0v600z\" fill=\"#11457e\"/></svg>",
