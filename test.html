@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2026-12-01 19:25 PKT: v6.100 -->
 <title>Nova Player — v6.160</title>
@@ -1196,9 +1197,9 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
 </head>
 <body>
 <div id="vw">
-  <video id="vid" class="hidden" playsinline></video>
+  <video id="vid" class="hidden" playsinline referrerpolicy="no-referrer"></video>
   <div id="tapShield"></div>
-  <iframe id="frm" class="hidden" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  <iframe id="frm" class="hidden" referrerpolicy="origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
   <div id="grad"></div>
 
   <!-- top bar -->
@@ -4949,6 +4950,9 @@ function failStream(why){
         }
       }
     }
+    /* AniFlow manual pick stays selected (2026-12-21): no silent
+       switch to Prime; toast + panel so user can re-tap AniFlow. */
+    if (curServer === "aniflow" && !chainActive) { showSpin(false); toast("AniFlow stream ruk gaya — dobara AniFlow tap karo", 5000); try { renderSrvPanel(); } catch(e){} return; }
     crossLane(curServer); /* v6.71: every stream tried (or none existed) — proven dead, cross it */
     failoverFrom(curServer, why);
   } catch (e) { try { crossLane(curServer); } catch (e2) {} failoverFrom(curServer, why); }
