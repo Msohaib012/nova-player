@@ -2791,7 +2791,7 @@ async function probeAniFlow(){
     if (!data || !data.ok || !data.stream) return dead;
     var audios = (data.audios && data.audios.length) ? data.audios : [{ language: data.language || "English", server: data.server, quality: data.quality, stream: data.stream, subtitles: [] }];
     var streams = audios.map(function(a){
-      return { url: a.stream, name: "[" + (a.language || "Audio") + "]", quality: a.quality || "Auto", format: "hls",
+      return { url: a.stream, name: "[" + (a.language || "Audio") + "]", quality: a.quality || "Auto", format: a.format || "hls", slowFrag: true,
         subtitles: (a.subtitles || []).map(function(s){ return { url: s.url || "", lang: s.lang || "", label: s.label || "" }; }).filter(function(s){ return !!s.url; }) };
     });
     var v = await verifyStreamList(streams, 4000);
@@ -4748,7 +4748,7 @@ function playPickedStream(st, pos, autoplay){
        (config default -1; honoured by startLoad on attach in
        1.5.13 and later), and applyResumeSeek below stays as the
        confirm/repair layer. Initial loads (pos 0) are unchanged. */
-    hls = new Hls(Object.assign({}, HLS_OPTS, st.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 4, fragLoadingMaxRetryTimeout: 20000 } : {}, { fLoader: makePidLoader(LANG_FILTER) }, (resumeTarget > 1) ? { startPosition: resumeTarget } : {})); /* v6.32: never render HLS subtitles natively (DEFAULT=YES rendition showed captions on Bolt); v6.116: relaxed fragment policy for slowFrag (ThugTV) streams only; v6.121: PID-filter loader (pass-through on non-muxed files) */
+    hls = new Hls(Object.assign({}, HLS_OPTS, st.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: makePidLoader(LANG_FILTER) }, (resumeTarget > 1) ? { startPosition: resumeTarget } : {})); /* v6.32: never render HLS subtitles natively (DEFAULT=YES rendition showed captions on Bolt); v6.116: relaxed fragment policy for slowFrag (ThugTV) streams only; v6.121: PID-filter loader (pass-through on non-muxed files) */
     hls.loadSource(st.url);
     hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, function(){
@@ -4777,9 +4777,16 @@ function playPickedStream(st, pos, autoplay){
       refreshSettingsIfOpen();
     });
     hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function(){ bindTextTracks(); refreshSettingsIfOpen(); });
+    var _hlsNetRetry = 0, _hlsMediaRetry = 0;
     hls.on(Hls.Events.ERROR, function(ev, data){
       hlsErrLog("play", data);
-      if (data && data.fatal && !hlsFailed) { hlsFailed = true; showSpin(false); failStream(serverName(curServer) + " stream failed"); }
+      if (!data || !data.fatal || hlsFailed) return;
+      /* AniFlow seek/language fix: recover instead of killing the
+         lane — network fatal restarts loading at the playhead,
+         media fatal recovers the decoder; only then fail over. */
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR && _hlsNetRetry < 3) { _hlsNetRetry++; try { hls.startLoad(); } catch(e){} return; }
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && _hlsMediaRetry < 2) { _hlsMediaRetry++; try { hls.recoverMediaError(); } catch(e){} return; }
+      hlsFailed = true; showSpin(false); failStream(serverName(curServer) + " stream failed");
     });
   } else {
     video.src = st.url;
@@ -4831,7 +4838,7 @@ function preloadNative(srvId, streams){
   if ((pick.force || pick.format === "hls" || /\.m3u8/i.test(decUrl)) && typeof window.Hls === "undefined") return;
   preload = { srvId: srvId, key: pick.url, hls: null };
   if (window.Hls && Hls.isSupported() && (pick.force || pick.format === "hls" || /\.m3u8/i.test(decUrl))) {
-    var ph = new Hls(Object.assign({}, HLS_OPTS, pick.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 4, fragLoadingMaxRetryTimeout: 20000 } : {}, { fLoader: makePidLoader(LANG_FILTER) })); /* v6.121: PID-filter loader, same shared state as the adopted load; v6.153: slowFrag relaxation parity with playPickedStream (v6.116) — PID-filter loader kept */
+    var ph = new Hls(Object.assign({}, HLS_OPTS, pick.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: makePidLoader(LANG_FILTER) })); /* v6.121: PID-filter loader, same shared state as the adopted load; v6.153: slowFrag relaxation parity with playPickedStream (v6.116) — PID-filter loader kept */
     preload.hls = ph;
     ph.loadSource(pick.url);
     ph.attachMedia(video);
