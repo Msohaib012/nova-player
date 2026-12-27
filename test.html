@@ -2875,6 +2875,36 @@ function vidLangLabel(s){
   if (/multi[\s-]*audio/i.test(nm)) return "Multi-Audio";
   return nm;
 }
+/* Rigel labels its first dub "Original Audio" — the Audio menu then shows
+   a bare OR chip with no flag, and the viewer cannot tell WHICH language
+   the original is. The boot meta carries the title's original language
+   (meta.lang, e.g. "en" for Stranger Things). The label is rewritten to
+   the bare language name ("English") — NOT "English (Original)":
+   prettyLang truncates any name over 14 chars, so the long form would
+   be cut to "English (Origi" in the menu AND the flag lookup by name
+   would still work but the row would read broken. Bare "English" keeps
+   the row clean, gets the GB flag, and tells the viewer exactly which
+   language the original is. */
+function vidOriginalLabel(lang, meta, d){
+  if (!/original/i.test(String(lang || ""))) return lang;
+  var code = (meta && (meta.lang || meta.originalLanguage || meta.original_language)) || (d && (d.originalLanguage || d.original_language || d.lang)) || "";
+  var pretty = code ? prettyLang("", String(code)) : "";
+  if (pretty && pretty !== "Audio") return pretty;
+  return lang;
+}
+/* BigBang host (darkbright6.top) is Origin-locked — PROVEN 2026-12-27 by
+   direct HTTP tests: Origin https://embed.vidrift.net -> 200 #EXTM3U,
+   Origin https://msohaib012.github.io (this player) -> 404 Not Found,
+   no Origin -> 200. So the direct manifest URL can never load from a
+   GitHub Pages origin; Vidrift's own player works because it runs on
+   embed.vidrift.net. The fix tried here is Vidrift's relay route
+   (/api/proxy/hls?url=...), the same relay their player comments name,
+   with the direct URLs kept behind it as a second chance (some browsers
+   / networks got BigBang direct before). Relay-first ordering matters:
+   verifyStreamList checks the first candidates, so relay goes first. */
+function vidRelayUrl(u){
+  return "https://embed.vidrift.net/api/proxy/hls?url=" + encodeURIComponent(u);
+}
 function vidQualLabel(s, topMax, topQual){
   if (s && s.quality) return String(s.quality);
   if (topQual) return String(topQual);
@@ -2899,7 +2929,7 @@ async function probeVidrift(provider){
     var list = [];
     raw.forEach(function(s){
       if (!s) return;
-      var lang = vidLangLabel(s);
+      var lang = vidOriginalLabel(vidLangLabel(s), meta, d);
       var name = lang ? ("[" + lang + "]") : "";
       var subs = vidNormSubs(s.subtitles || s.subs || []);
       if (!subs.length && topSubs.length) subs = topSubs;
@@ -2918,6 +2948,12 @@ async function probeVidrift(provider){
       var u = s.url || s.file || s.src || "";
       if (!u) return;
       var fmt = s.format || (/\.m3u8/i.test(u) ? "hls" : (/\.mp4/i.test(u) ? "mp4" : ""));
+      /* BigBang: relay URL first (see vidRelayUrl note), direct behind it. */
+      if (provider === "bigbang" && fmt === "hls") {
+        list.push({ url: vidRelayUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        return;
+      }
       list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
     });
     if (!list.length) return dead;
