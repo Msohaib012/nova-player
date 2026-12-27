@@ -1751,6 +1751,14 @@ var SERVERS = [
   { id: "poka", name: "Poka", lane: "native", rw: "poka", ds: "Native stream" },
   { id: "falcon", name: "Falcon", lane: "native", rw: "falcon", ds: "Native stream" },
   { id: "aniflow", name: "AniFlow", lane: "native", rw: "aniflow", ds: "Native stream" },
+  { id: "vbigbang", name: "Vidrift BigBang", lane: "native", rw: "vidrift:bigbang", ds: "Native stream" },
+  { id: "vtitan", name: "Vidrift Titan", lane: "native", rw: "vidrift:titan", ds: "Native stream" },
+  { id: "vatlas", name: "Vidrift Atlas", lane: "native", rw: "vidrift:atlas", ds: "Native stream" },
+  { id: "vlyra", name: "Vidrift Lyra", lane: "native", rw: "vidrift:lyra", ds: "Native stream" },
+  { id: "vrigel", name: "Vidrift Rigel", lane: "native", rw: "vidrift:rigel", ds: "Native stream" },
+  { id: "vpolaris", name: "Vidrift Polaris", lane: "native", rw: "vidrift:polaris", ds: "Native stream" },
+  { id: "vorion", name: "Vidrift Orion", lane: "native", rw: "vidrift:orion", ds: "Native stream" },
+  { id: "vhindi", name: "Vidrift Hindi", lane: "native", rw: "vidrift:iarch", ds: "Native stream" },
   { id: "hindi",    name: "Vega", lane: "embed", ds: "Embed player" },
   { id: "cinesrc",  name: "Apex", lane: "embed", ds: "Alternative" },
   { id: "vidcore",  name: "Onyx", lane: "embed", ds: "Alternative" },
@@ -2808,6 +2816,123 @@ async function probeAniFlow(){
   } catch (e) { return unreach; }
 }
 function fetchJSONProxy(url, ms){ return fetchJSON(WORKER + encodeURIComponent(url), ms); }
+/* ---- Vidrift direct providers (BigBang/Titan/Atlas/Lyra/Rigel/Polaris/Orion/iarch) ----
+   Browser-side flow verified live 2026-12-27 on Stranger Things S1E1 (TMDB 66732):
+   GET /api/boot/{kind}/...?exit=1 (credentials omit, NO x-embed-parent header)
+   -> meta.playbackToken + meta.parent + meta.bigbangUrl/bigbangSubtitles(52, h264).
+   Then GET /api/source/{kind}/...?token=..&provider=..&parent=..&nofallback=1
+   -> streams[] with name/maxRes/rungs/subtitles. Token is fetched fresh on every
+   probe; nothing is hardcoded. Existing Vidrift embed lane stays as fallback.
+   Verified source shapes (S1E1): Titan 1x Multi-audio HLS maxRes720; Atlas 2x HLS
+   maxRes720; Lyra English+Hindi HLS; Rigel 6x MP4 languages with rungs
+   (480/720/1080/4K by language); BigBang 3x HLS + 52 boot subtitles (subtitles are
+   NOT audio languages); Polaris 1x HLS; Orion/iarch source fetch failed in the
+   preview browser (502/Failed to fetch) — lane stays, failure shows as unreachable. */
+var VID_BOOT_CACHE = {};
+function vidBootUrl(){
+  if (MEDIA_TYPE === "tv") return "https://embed.vidrift.net/api/boot/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?exit=1";
+  return "https://embed.vidrift.net/api/boot/movie/" + MEDIA_TMDB + "?exit=1";
+}
+function vidSourceUrl(provider, token, parent){
+  var base = (MEDIA_TYPE === "tv")
+    ? "https://embed.vidrift.net/api/source/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE
+    : "https://embed.vidrift.net/api/source/movie/" + MEDIA_TMDB;
+  return base + "?token=" + encodeURIComponent(token) + "&provider=" + encodeURIComponent(provider) + "&parent=" + encodeURIComponent(parent || location.hostname) + "&nofallback=1";
+}
+function vidFetchJson(url, ms){
+  var ctl = null; try { ctl = new AbortController(); } catch (e) {}
+  var to = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, ms || 12000) : null;
+  var opts = { credentials: "omit" };
+  if (ctl) opts.signal = ctl.signal;
+  return fetch(url, opts).then(function(r){
+    if (to) clearTimeout(to);
+    return r.text().then(function(t){
+      var d = null; try { d = JSON.parse(t); } catch (e) {}
+      return { answered: true, ok: r.ok, status: r.status, data: d };
+    }).catch(function(){ return { answered: false, ok: false, status: 0, data: null }; });
+  }).catch(function(){ if (to) clearTimeout(to); return { answered: false, ok: false, status: 0, data: null }; });
+}
+function vidGetBoot(){
+  var key = MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
+  if (VID_BOOT_CACHE[key]) return VID_BOOT_CACHE[key];
+  var p = vidFetchJson(vidBootUrl(), 12000).then(function(r){
+    if (!r.answered || !r.ok || !r.data) return null;
+    var meta = r.data.meta || r.data || {};
+    if (!meta.playbackToken) return null;
+    return meta;
+  }).catch(function(){ return null; });
+  VID_BOOT_CACHE[key] = p;
+  p.then(function(m){ if (!m) delete VID_BOOT_CACHE[key]; });
+  return p;
+}
+function vidNormSubs(list){
+  return (list || []).map(function(x){ return { url: x.url || x.file || "", lang: x.lang || x.language || "", label: x.label || x.name || "" }; }).filter(function(x){ return !!x.url; });
+}
+function vidLangLabel(s){
+  var nm = String((s && (s.name || s.label || s.language || s.lang)) || "").trim();
+  var m = nm.match(/·\s*(.+)$/);
+  if (m) return m[1].trim();
+  if (/multi[\s-]*audio/i.test(nm)) return "Multi-Audio";
+  return nm;
+}
+function vidQualLabel(s, topMax, topQual){
+  if (s && s.quality) return String(s.quality);
+  if (topQual) return String(topQual);
+  if (s && s.maxRes) return String(s.maxRes) + "p";
+  if (topMax) return String(topMax) + "p";
+  return "Auto";
+}
+async function probeVidrift(provider){
+  var dead = { ok: false, streams: [], unreachable: false };
+  var unreach = { ok: false, streams: [], unreachable: true };
+  try {
+    var meta = await vidGetBoot();
+    if (!meta) return unreach;
+    var token = meta.playbackToken, parent = meta.parent || location.hostname;
+    var res = await vidFetchJson(vidSourceUrl(provider, token, parent), 15000);
+    if (!res.answered) return unreach;
+    if (!res.ok || !res.data) return dead;
+    var d = res.data;
+    var topSubs = vidNormSubs(d.subtitles || d.subs || []);
+    var raw = d.streams || d.sources || [];
+    if (!Array.isArray(raw) || !raw.length) return dead;
+    var list = [];
+    raw.forEach(function(s){
+      if (!s) return;
+      var lang = vidLangLabel(s);
+      var name = lang ? ("[" + lang + "]") : "";
+      var subs = vidNormSubs(s.subtitles || s.subs || []);
+      if (!subs.length && topSubs.length) subs = topSubs;
+      if (provider === "bigbang" && meta.bigbangSubtitles && meta.bigbangSubtitles.length) subs = vidNormSubs(meta.bigbangSubtitles);
+      /* Rigel: one MP4 stream per audio language, each with rungs
+         (per-language resolutions). Expand every rung as its own
+         stream so Audio+Quality menus show the real ladder. */
+      if (s.rungs && s.rungs.length) {
+        s.rungs.forEach(function(rg){
+          if (!rg || !rg.url) return;
+          var h = rg.height ? (rg.height >= 2160 ? "4K" : rg.height + "p") : "Auto";
+          list.push({ url: rg.url, name: name, quality: h, format: "mp4", subtitles: subs });
+        });
+        return;
+      }
+      var u = s.url || s.file || s.src || "";
+      if (!u) return;
+      var fmt = s.format || (/\.m3u8/i.test(u) ? "hls" : (/\.mp4/i.test(u) ? "mp4" : ""));
+      list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+    });
+    if (!list.length) return dead;
+    list = sortProbeStreams(list);
+    /* MP4 lanes (Rigel) cannot be fetch-verified the same way in every
+       browser (host may 429 on Referer); let the player try and report.
+       HLS lanes verify the manifest first, exactly like other natives. */
+    var allMp4 = list.every(function(x){ return /\.mp4/i.test(x.url) && !/\.m3u8/i.test(x.url); });
+    if (allMp4) return { ok: true, streams: list, raw: d };
+    var v = await verifyStreamList(list, 4000);
+    if (v.verified) return { ok: true, streams: list, raw: d };
+    if (v.anyUnanswered) return unreach;
+    return dead;
+  } catch (e) { return unreach; }
+}
 function probeRWInner(srv, bust, onProgress){
   var provider = srv.rw;
   if (provider === "thugtv") return probeArenaHls();
@@ -2816,6 +2941,7 @@ function probeRWInner(srv, bust, onProgress){
   if (provider === "poka") return probePoka();
   if (provider === "falcon") return probeFalcon();
   if (provider === "aniflow") return probeAniFlow();
+  if (provider && provider.indexOf("vidrift:") === 0) return probeVidrift(provider.substring(8));
   var url;
   if (provider === "moviebox") url = streamsUrl(VELVET_API, provider);
   else url = streamsUrl(CASTLE_API, provider);
