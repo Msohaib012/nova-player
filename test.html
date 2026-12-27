@@ -1768,7 +1768,13 @@ var SERVERS = [
   { id: "elfura",   name: "Elfura",  lane: "embed", ds: "Alternative" },
   { id: "tgvid",    name: "Tgvid",   lane: "embed", ds: "Alternative" },
   { id: "vidstuck", name: "Vidstuck", lane: "embed", ds: "Alternative" },
-  { id: "zenix",    name: "Zenix",   lane: "embed", ds: "Alternative" }
+  { id: "zenix",    name: "Zenix",   lane: "embed", ds: "Alternative" },
+  /* Bolt embed (2026-12-27, sirf test player): purana native Bolt (vidbolt rw,
+     castle-api -> Netlify vb) ab VidBolt ki Cloudflare block ki wajah se khaali hai.
+     VidBolt ki asal site ka embed tareeqa: movie /movie/{tmdb_id},
+     tv /tv/{tmdb_id}/{season}/{episode} — homepage docs se confirm. Ye naya
+     embed lane usi raste se chalega; purana native Bolt lane apni jagah rahega. */
+  { id: "boltemb",  name: "Bolt Embed", lane: "embed", ds: "Alternative" }
 ];
 var CASTLE_API = "https://castle-api.mrbetadecodes.workers.dev";
 var VELVET_API = "https://moviebox-api.mkdrivedata.workers.dev";
@@ -1818,6 +1824,10 @@ function embedUrl(srv){
   if (srv === "zenix") {
     if (MEDIA_TYPE === "tv") return null;
     return "https://zenix-embed.top/player/" + MEDIA_TMDB;
+  }
+  if (srv === "boltemb") {
+    if (MEDIA_TYPE === "tv") return "https://vidbolt.pro/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE;
+    return "https://vidbolt.pro/movie/" + MEDIA_TMDB;
   }
   return null;
 }
