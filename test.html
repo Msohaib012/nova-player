@@ -1763,6 +1763,7 @@ var SERVERS = [
   { id: "cinesrc",  name: "Apex", lane: "embed", ds: "Alternative" },
   { id: "vidcore",  name: "Onyx", lane: "embed", ds: "Alternative" },
   { id: "vidrift",  name: "Vidrift", lane: "embed", ds: "Alternative" },
+  { id: "vidriftbb", name: "Vidrift BigBang", lane: "embed", ds: "Alternative" },
   { id: "nxsha",    name: "Nxsha",   lane: "embed", ds: "Alternative" },
   { id: "elfura",   name: "Elfura",  lane: "embed", ds: "Alternative" },
   { id: "tgvid",    name: "Tgvid",   lane: "embed", ds: "Alternative" },
@@ -1791,6 +1792,10 @@ function embedUrl(srv){
     return "https://cinesrc.st/embed/movie/" + MEDIA_TMDB;
   }
   if (srv === "vidrift") {
+    if (MEDIA_TYPE === "tv") return "https://embed.vidrift.net/embed/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?exit=1";
+    return "https://embed.vidrift.net/embed/movie/" + MEDIA_TMDB + "?exit=1";
+  }
+  if (srv === "vidriftbb") {
     if (MEDIA_TYPE === "tv") return "https://embed.vidrift.net/embed/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?exit=1";
     return "https://embed.vidrift.net/embed/movie/" + MEDIA_TMDB + "?exit=1";
   }
@@ -5239,7 +5244,7 @@ function playEmbed(srv){
      v6.149: no sandbox change.
      v6.150: Zxcstream/VidFast/Bingr lanes removed (his order); no sandbox change; v6.151: Elfura joins the MWSGuy list (his order, popup spike; phone verdict pending). v6.152: no sandbox change. */
   if (srv === "hindi") frame.setAttribute("sandbox", "allow-same-origin allow-scripts allow-presentation allow-forms");
-  else if (srv === "nxsha" || srv === "vidrift" || srv === "tgvid" || srv === "elfura") frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+  else if (srv === "nxsha" || srv === "vidrift" || srv === "vidriftbb" || srv === "tgvid" || srv === "elfura") frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
   else frame.removeAttribute("sandbox");
   /* v6.123: scale geometry on the Nxsha lane only (replaces the
      v6.120 centered box and the v6.121 top-aligned box — both
@@ -5254,6 +5259,25 @@ function playEmbed(srv){
      embed's own player. */
   showSpin(false);
   setFrameUrl(url);
+  /* Vidrift BigBang (embed): the BigBang manifest host is Origin-locked
+     to embed.vidrift.net (direct fetch from github.io = Failed to fetch,
+     Vidrift relay /api/proxy/hls = 403, our worker = Cloudflare block
+     page — all re-proven live 2026-12-27 from the Pages origin), so the
+     ONLY working BigBang route is Vidrift's own player inside the frame.
+     After the frame loads we use their documented parent control API
+     (vidrift:set {server:'bigbang'} -> switchProvider) to land straight
+     on BigBang instead of the default Rigel. Repeated sends cover the
+     iframe's startup; harmless if the provider is already current. */
+  if (srv === "vidriftbb") {
+    var bbTries = 0;
+    var bbTimer = setInterval(function(){
+      bbTries++;
+      try { frame.contentWindow.postMessage({ type: "vidrift:set", server: "bigbang" }, "*"); } catch (e) {}
+      try { frame.contentWindow.postMessage({ type: "vidrift:get-state" }, "*"); } catch (e) {}
+      if (bbTries >= 20) clearInterval(bbTimer);
+    }, 1000);
+    frame._bbTimer = bbTimer;
+  }
   $("pausedOv").classList.add("hidden"); $("pausedOv").classList.remove("show");
   applyLaneChrome();
   armWatchdog(srv);
