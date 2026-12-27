@@ -2928,6 +2928,45 @@ function vidRelayUrl(u){
 function vidNetlifyProxyUrl(u){
   return "https://bigbang-netlify-test.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
 }
+/* Bolt native Netlify (2026-12-27, sirf test player): purana Bolt (castle-api ->
+   purana Netlify vb) VidBolt ki Cloudflare block ki wajah se khaali hai. Naya
+   rasta proven: vidbolt.pro/api/resolve ko bbproxy se JSON milta hai (token
+   baghair, Netlify egress par block nahi), phir master api.vidbolt.cymru ko
+   bbproxy Origin vidbolt.pro ke saath laata hai — browser me asal playback
+   confirm (2 qualities, 22 audio, time aage badha). Stream ka naam
+   [Multi-Audio] is liye taake Audio menu hls.audioTracks se 22 renditions
+   dikhaye (BigBang/Falcon wala hi fix). */
+function boltResolveTargetUrl(){
+  var u = "https://vidbolt.pro/api/resolve?type=" + MEDIA_TYPE + "&id=" + MEDIA_TMDB + "&hevc=0";
+  if (MEDIA_TYPE === "tv") u += "&season=" + MEDIA_SEASON + "&episode=" + MEDIA_EPISODE;
+  return u;
+}
+async function probeBoltNetlify(){
+  var dead = { ok: false, streams: [], unreachable: false };
+  var unreach = { ok: false, streams: [], unreachable: true };
+  try {
+    var ru = vidNetlifyProxyUrl(boltResolveTargetUrl());
+    var res = await fetchJsonAbort(ru, 12000);
+    if (!res.answered || !res.data) return unreach;
+    var st = res.data.stream;
+    if (!st || !st.sources || !st.sources.length) return dead;
+    var list = [];
+    st.sources.forEach(function(s){
+      if (!s || !s.url) return;
+      var fmt = s.kind || s.format || (/\.m3u8/i.test(s.url) ? "hls" : "");
+      if (fmt !== "hls") return;
+      var q = s.quality || (s.qualities && s.qualities.length ? s.qualities.join("/") : "Auto");
+      list.push({ url: vidNetlifyProxyUrl(s.url), name: "[Multi-Audio]", quality: String(q), format: "hls", subtitles: [] });
+      list.push({ url: s.url, name: "[Multi-Audio]", quality: String(q), format: "hls", subtitles: [] });
+    });
+    if (!list.length) return dead;
+    list = sortProbeStreams(list);
+    var v = await verifyStreamList(list, 4000);
+    if (v.verified) return { ok: true, streams: list, raw: res.data };
+    if (v.anyUnanswered) return unreach;
+    return dead;
+  } catch (e) { return unreach; }
+}
 function vidQualLabel(s, topMax, topQual){
   if (s && s.quality) return String(s.quality);
   if (topQual) return String(topQual);
@@ -3006,6 +3045,7 @@ function probeRWInner(srv, bust, onProgress){
   if (provider === "poka") return probePoka();
   if (provider === "falcon") return probeFalcon();
   if (provider === "aniflow") return probeAniFlow();
+  if (provider === "vidbolt") return probeBoltNetlify();
   if (provider && provider.indexOf("vidrift:") === 0) return probeVidrift(provider.substring(8));
   var url;
   if (provider === "moviebox") url = streamsUrl(VELVET_API, provider);
