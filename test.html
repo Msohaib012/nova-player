@@ -6076,6 +6076,20 @@ function applyVideoPrefs(){
 /* ============ audio / subtitle popovers: native lanes, REAL tracks only ============ */
 function audioTracks(){
   if (!isNativeLane()) return [];
+  /* BigBang special (2026-12-27, sirf test player): BigBang ek hi HLS master hai
+     jiske andar 22 AUDIO renditions hain. Agar purana session cache me BigBang 1/2/3
+     naam reh jayen to neeche wala stream-lang rasta unhi purane naamon ko menu bana
+     deta hai aur asal 22 chhup jati hain. Is liye BigBang par hls.audioTracks pehle
+     dekho — jab manifest se renditions aa jayen to wahi menu bano. Baaki lanes par
+     purana tareeqa bilkul waisa hi rahega. */
+  if (curServer === "vbigbang" && hls && hls.audioTracks && hls.audioTracks.length >= 2) {
+    var _seenBb = {};
+    return hls.audioTracks.map(function(t, i){
+      var _lb = (t.name || t.lang) ? prettyLang(t.name || "", t.lang || "") : ("Audio " + (i + 1));
+      if (_seenBb[_lb]) { _seenBb[_lb]++; _lb = _lb + " " + _seenBb[_lb]; } else _seenBb[_lb] = 1;
+      return { label: _lb, lang: t.lang || "", kind: "hls", si: -1, hi: i };
+    });
+  }
   /* Dubs arrive as SEPARATE probe streams per language (e.g. a Hindi
      stream URL) — hls.audioTracks is empty on those lanes, so the
      language list must come from the probe streams first. */
