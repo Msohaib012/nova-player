@@ -5244,13 +5244,15 @@ function playEmbed(srv){
      v6.150: Zxcstream/VidFast/Bingr lanes removed (his order); no sandbox change; v6.151: Elfura joins the MWSGuy list (his order, popup spike; phone verdict pending). v6.152: no sandbox change. */
   if (srv === "hindi") frame.setAttribute("sandbox", "allow-same-origin allow-scripts allow-presentation allow-forms");
   else if (srv === "nxsha" || srv === "vidrift" || srv === "tgvid" || srv === "elfura") frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+  else if (srv === "vidriftbb") frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation allow-popups");
   else frame.removeAttribute("sandbox");
-  /* v6.161: vidriftbb runs with NO sandbox (his phone 2026-12-27: the
-     sandboxed frame hit Vidrift's popup gate — no allow-popups makes
-     their window.open probe fail, gateBlock replaces the player with
-     "Remove sandboxing to enable playback"). Unsandboxed, the probe
-     passes in his Chrome and playback runs; the mobile-option switch
-     above does not need the gate at all. */
+  /* v6.161: vidriftbb keeps the MWSGuy sandbox PLUS allow-popups (his
+     phone 2026-12-27: without allow-popups their window.open gate probe
+     fails, gateBlock replaces the player with "Remove sandboxing to
+     enable playback"). allow-popups lets their probe pass; without
+     allow-popups-to-escape-sandbox the frame still cannot navigate the
+     top page, so ad popups cannot hijack his tab. If his Chrome still
+     shows the gate page on this lane, fall back to no sandbox at all. */
   /* v6.123: scale geometry on the Nxsha lane only (replaces the
      v6.120 centered box and the v6.121 top-aligned box — both
      rejected on his phone); every other embed keeps full-bleed.
