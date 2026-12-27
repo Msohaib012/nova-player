@@ -3071,7 +3071,12 @@ var CROSS_GEN = {};
    (dropLangUnionEntry) and the existing try-next/toast/failover runs. */
 var LANG_UNION_MAX = 60;
 function langUnionKey(srvId){
-  return "nova-lang-union-v1|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
+  /* v2 (2026-12-27): purani v1 key me BigBang ke purane naam (English/BigBang 1-2-3)
+     cache ho gaye the — naya [Multi-Audio] fix usi purane cache ki wajah se menu me
+     nahi aa raha tha. Version badalne se purana cache ignore ho jayega aur naya
+     probe saaf Multi-Audio naam ke saath aayega, phir menu hls.audioTracks se
+     asal 22 renditions dikhayega. Sirf test player, live ko haath nahi. */
+  return "nova-lang-union-v2|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
 }
 function readLangUnion(srvId){
   try {
