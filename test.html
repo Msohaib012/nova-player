@@ -5268,13 +5268,21 @@ function playEmbed(srv){
      (vidrift:set {server:'bigbang'} -> switchProvider) to land straight
      on BigBang instead of the default Rigel. Repeated sends cover the
      iframe's startup; harmless if the provider is already current. */
+  /* vidrift:set alone is popup-gated inside their player (live test
+     2026-12-27: every set answered vidrift:command-error
+     reason 'click-required' until a real in-frame click opens the gate),
+     so we ALSO send their mobile-sheet message
+     (vidrift:mobile-option {option:'provider', value:'bigbang'}), whose
+     handler calls switchProvider directly with no gate check. Both are
+     sent on the same timer; whichever route the player honours wins. */
   if (srv === "vidriftbb") {
     var bbTries = 0;
     var bbTimer = setInterval(function(){
       bbTries++;
+      try { frame.contentWindow.postMessage({ type: "vidrift:mobile-option", option: "provider", value: "bigbang" }, "*"); } catch (e) {}
       try { frame.contentWindow.postMessage({ type: "vidrift:set", server: "bigbang" }, "*"); } catch (e) {}
       try { frame.contentWindow.postMessage({ type: "vidrift:get-state" }, "*"); } catch (e) {}
-      if (bbTries >= 20) clearInterval(bbTimer);
+      if (bbTries >= 30) clearInterval(bbTimer);
     }, 1000);
     frame._bbTimer = bbTimer;
   }
