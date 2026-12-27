@@ -2910,6 +2910,14 @@ function vidOriginalLabel(lang, meta, d){
 function vidRelayUrl(u){
   return "https://embed.vidrift.net/api/proxy/hls?url=" + encodeURIComponent(u);
 }
+/* Netlify proxy PROVEN 2026-12-27: BigBang direct/relay Cloudflare se
+   block hota hai, lekin Netlify function se master/variant/audio/
+   segments sab 200 aaye aur GitHub test origin se browser me asal
+   playback hua (1080p, 22 audio, time aage badha). Is liye BigBang
+   ke liye Netlify proxy sab se pehle, relay uske baad, direct aakhir me. */
+function vidNetlifyProxyUrl(u){
+  return "https://bigbang-netlify-test.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
+}
 function vidQualLabel(s, topMax, topQual){
   if (s && s.quality) return String(s.quality);
   if (topQual) return String(topQual);
@@ -2953,8 +2961,9 @@ async function probeVidrift(provider){
       var u = s.url || s.file || s.src || "";
       if (!u) return;
       var fmt = s.format || (/\.m3u8/i.test(u) ? "hls" : (/\.mp4/i.test(u) ? "mp4" : ""));
-      /* BigBang: relay URL first (see vidRelayUrl note), direct behind it. */
+      /* BigBang: Netlify proxy first (proven working), relay behind it, direct last. */
       if (provider === "bigbang" && fmt === "hls") {
+        list.push({ url: vidNetlifyProxyUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: vidRelayUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         return;
