@@ -1322,6 +1322,90 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
 .srvInCount b{color:#fff;font-weight:800}
 .srvInCount .dot{width:7px;height:7px;border-radius:999px;background:#fff;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
 
+/* ============================================================
+   PLAYER2 — compact size + aur behtar Server page (2026-12-28)
+   User order: "setting and server page ka size kam karo boht
+   bara he abhi and server page aur acha banao".
+   1) Settings panel: 576px -> 440px max, phone par side margins
+      (calc(100vw - 28px)), upar/neeche padding kam, tiles/rows
+      compact — panel chhota, saaf, phir bhi sab nazar aata hai.
+   2) Cloud Server sheet: 340px -> 300px, scroll window chhota.
+   3) Server page dono jagah: rows compact cards, left icon chip,
+      naam + neeche chhoti detail (lane/type), right par state
+      (tick = chal raha, cross = fail), selected highlight.
+      Andar wale page par bhi wahi layout, count line upar.
+   4) Flicker fix barkaraar: neeche wali rows par animation nahi.
+   Sirf player2.html badla hai, test.html untouched.
+   ============================================================ */
+
+/* ---------- 1) Settings panel compact ---------- */
+#settings{max-width:400px!important;max-height:min(78dvh,600px)!important;border-radius:18px!important}
+#settings .drHead{padding:10px 14px 6px}
+#settings .tt h3{font-size:16px!important}
+#settings .tt p{font-size:12px}
+#settings .drBody{padding:6px 12px 4px}
+#settings .drFoot{padding:8px 12px 10px}
+#settings .handle{margin:8px auto 0}
+.vdTiles{gap:8px;margin:2px 0 10px}
+.vdTile{min-height:60px;padding:10px 12px 9px;border-radius:14px;gap:5px}
+.vdTile .vdIc{width:26px;height:26px;border-radius:8px}
+.vdTile .vdIc svg{width:15px;height:15px}
+.vdTile .vdLab{font-size:11px}
+.vdTile .vdVal{font-size:13.5px}
+#settings .vdRows .srow,#setPopBody .vdRows .srow{padding:9px 10px;border-radius:10px;font-size:13.5px}
+#settings .vdRows .srow .ic svg,#setPopBody .vdRows .srow .ic svg{width:18px;height:18px}
+#settings .setClose{padding:10px;font-size:13.5px;margin-top:10px}
+@media (max-width:767px){
+  #settings{width:calc(100vw - 36px)!important;max-width:360px!important;max-height:min(74dvh,560px)!important}
+}
+
+/* ---------- 2) Cloud Server sheet compact ---------- */
+#srvPanel{width:min(272px,calc(100vw - 36px))!important;max-height:calc(100dvh - 180px)!important}
+#srvPanel .popHead{padding:10px 14px;font-size:11.5px}
+#srvPanel .popHead svg{width:17px;height:17px}
+#srvCount{font-size:11px;margin-top:1px}
+#srvPanelBody{padding:6px 8px 10px}
+#srvPanel .popScroll{max-height:260px}
+@media (max-width:767px){#srvPanel .popScroll{max-height:240px}}
+@media (min-width:768px){#srvPanel{width:272px!important;top:76px}}
+
+/* ---------- 3) Server rows: compact card + icon chip + detail ---------- */
+.srv{gap:10px;border-radius:11px;padding:9px 11px}
+.srv .nm{font-size:14px}
+.srv .ic2{flex:none;width:28px;height:28px;border-radius:8px;background:#141414;
+  border:1px solid rgba(255,255,255,.09);display:flex;align-items:center;justify-content:center;color:#cfcfcf}
+.srv .ic2 svg{width:15px;height:15px;fill:currentColor}
+.srv .tx{flex:1;min-width:0;flex-direction:column;gap:1px}
+.srv .ds2{font-size:11px;line-height:14px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srv .st{width:20px;justify-content:flex-end}
+.srv .st svg{width:16px;height:16px}
+.srv.sel .ic2{background:#fff;border-color:#fff;color:#000}
+#setBody .srv,#setPopBody .srv{padding:9px 11px;margin:2px 0;border-radius:11px}
+#setBody .srv .nm,#setPopBody .srv .nm{font-size:14px}
+.srvsec{font-size:10.5px;padding:12px 10px 5px;letter-spacing:.14em}
+.srvInCount{font-size:12px;padding:0 2px 8px}
+@media (min-width:768px){
+  #srvPanel .popScroll{max-height:300px}
+  .srv .nm{font-size:14.5px}
+}
+
+/* ---------- 4) final polish: detail layout + rows aur compact ----------
+   .tx par display:flex zaroori hai warna naam aur detail ek hi
+   line mein chipak jaati hain. Tiles/rows halki si aur compact
+   taake PiP row bhi bina scroll ke nazar aaye. */
+.srv .tx{display:flex;flex-direction:column;gap:1px}
+.srv .nm{display:block}
+.srv .ds2{display:block}
+.vdTile{min-height:56px;padding:9px 11px 8px;gap:4px}
+.vdTile .vdIc{width:24px;height:24px}
+.vdTile .vdIc svg{width:14px;height:14px}
+.vdTile .vdVal{font-size:13px}
+#settings .vdRows .srow,#setPopBody .vdRows .srow{padding:8px 10px}
+#settings{max-height:min(80dvh,620px)!important}
+@media (max-width:767px){
+  #settings{max-height:min(80dvh,620px)!important}
+}
+
 /* ---------- settings sub-page popup (landscape): AMOLED ---------- */
 #setPop{background:#000!important;
   border:1px solid rgba(255,255,255,.14)!important;border-radius:22px!important;
@@ -1332,6 +1416,9 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
   .vdTiles{gap:8px;margin-bottom:10px}
   .vdTile{min-height:62px;padding:10px 12px}
   .vdTile .vdVal{font-size:14px}
+  #settings{max-width:380px!important}
+  #srvPanel{width:min(240px,calc(100vw - 24px))!important}
+  #srvPanel .popScroll{max-height:150px}
 }
 @media (prefers-reduced-motion:reduce){
   #setBody,#setPopBody,#setPop{animation:none!important}
@@ -4145,20 +4232,33 @@ function srvRowHtml(srv){
      never shows the tick, even if it is still the current one. */
   var fail = !!LANE_DEAD[srv.id];
   var st = fail ? '<span class="st fail">' + xSvg() + "</span>" : ((sel) ? '<span class="st ok">' + ckSvg() + "</span>" : "");
-  return '<button class="srv' + (fail ? " fail" : "") + (sel ? " sel" : "") + '" data-srv="' + srv.id + '"><span class="r1"><span class="nm">' + srv.name + "</span>" + st + "</span></button>";
+  /* behtar Server page: left par icon chip, naam + neeche asal detail
+     (srv.ds pehle se roster mein mojood hai — native/embed type),
+     right par state (tick = chal raha, cross = fail). */
+  var det = srv.ds || (srv.lane === "native" ? "Native stream" : "Embed player");
+  var ic = srv.lane === "native"
+    ? '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>';
+  return '<button class="srv' + (fail ? " fail" : "") + (sel ? " sel" : "") + '" data-srv="' + srv.id + '"><span class="r1"><span class="ic2">' + ic + '</span><span class="tx"><span class="nm">' + srv.name + '</span><span class="ds2">' + det + "</span></span>" + st + "</span></button>";
 }
 function ckSvg(){ return '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'; }
 function xSvg(){ return '<svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'; }
 function clockSvg(){ return '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.59l4.24 2.49-.75 1.23L11 13V7h2v5.59z"/></svg>'; }
 function srvListsHtml(){
-  /* count line sirf Settings ke andar wale page par — cloud sheet ke
-     head mein pehle se "28 servers available" dikhta hai. */
-  var h = (setView === "servers") ? '<div class="srvInCount"><span class="dot"></span><span><b>' + SERVERS.length + " servers</b> available — tap to switch instantly</span></div>" : "";
+  /* count line sirf Settings ke andar wale page par. Cloud sheet
+     renderSrvPanel se banti hai jab setView abhi "servers" ho sakta
+     hai, is liye dono calls alag hain: cloud = bina count line,
+     andar wala page = count line ke saath. */
+  var h = "";
   h += '<div class="srvsec">Our servers</div>';
   SERVERS.forEach(function(srv){ if (srv.lane === "native") h += srvRowHtml(srv); });
   h += '<div class="srvsec">Embed servers</div>';
   SERVERS.forEach(function(srv){ if (srv.lane === "embed") h += srvRowHtml(srv); });
   return h;
+}
+function srvListsHtmlIn(){
+  var h = '<div class="srvInCount"><span class="dot"></span><span><b>' + SERVERS.length + " servers</b> available — tap to switch instantly</span></div>";
+  return h + srvListsHtml();
 }
 function renderSrvPanel(){
   var body = $("srvPanelBody");
@@ -7132,7 +7232,7 @@ function buildSettingsHtml(forPop){
     /* Vidrift jaisa: Server tile dabane par server list settings ke
        andar hi khulti hai (cloud wali alag sheet nahi). Rows wahi
        purani srvRowHtml hain, click par wahi purana openPlayer. */
-    html = srvListsHtml();
+    html = srvListsHtmlIn();
   } else if (setView === "audio") {
     var al = audioTracks();
     html = al.length ? al.map(function(t, i){
