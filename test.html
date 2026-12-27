@@ -2963,9 +2963,14 @@ async function probeVidrift(provider){
       var fmt = s.format || (/\.m3u8/i.test(u) ? "hls" : (/\.mp4/i.test(u) ? "mp4" : ""));
       /* BigBang: Netlify proxy first (proven working), relay behind it, direct last. */
       if (provider === "bigbang" && fmt === "hls") {
-        list.push({ url: vidNetlifyProxyUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        list.push({ url: vidRelayUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        /* Multi-Audio naam zaroori hai: parseStream isko Unknown bana deta hai,
+           phir Audio menu hls.audioTracks se saari 22 renditions dikhata hai.
+           Agar naam English/ek language rahe to menu wahi ek language dikhata hai
+           aur baaki 21 chhup jati hain — bilkul Falcon wale fix jaisa. */
+        var bbName = "[Multi-Audio]";
+        list.push({ url: vidNetlifyProxyUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        list.push({ url: vidRelayUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        list.push({ url: u, name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         return;
       }
       list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
