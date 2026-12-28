@@ -1406,6 +1406,69 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
   #settings{max-height:min(80dvh,620px)!important}
 }
 
+/* ---------- 5) guide text hata diya + Settings kinaron tak full ----------
+   User order: "setting me ye Kitne servers available he languages
+   find nahi hui ye sab text na likhe ho, hatao in sab guide text ko"
+   aur "iski sides ku khaali he edges fill honi chahiye".
+   - "28 servers available" count (cloud head + andar wali line) gaya
+   - "Customize your playback experience." subtitle gaya
+   - "Audio probe could not read..." note Settings mein gaya
+   - Settings panel ab kinaron tak full: phone par sirf 8px margin
+     dono sides, PC par 440px tak. Height pehle jaisi compact hi hai. */
+#settings{width:calc(100vw - 16px)!important;max-width:440px!important}
+#settings .tt p{display:none!important}
+#srvCount{display:none!important}
+.srvInCount{display:none!important}
+@media (max-width:767px){
+  #settings{width:calc(100vw - 16px)!important;max-width:none!important}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #settings{max-width:420px!important}
+}
+
+/* ---------- 6) inner Server page chhota: ek time mein 5 servers ----------
+   User order: "inner page size kam karo ek time me 5 show ho".
+   Sirf Settings ke andar wale Server page par rows compact aur
+   panel ki height kam — 5 rows ek nazar mein, baqi scroll se.
+   Cloud wali sheet aur baqi Settings views par koi asar nahi. */
+#setBody.srvOpen .srv,#setPopBody.srvOpen .srv{padding:6px 10px;margin:1px 0;border-radius:10px}
+#setBody.srvOpen .srv .ic2,#setPopBody.srvOpen .srv .ic2{width:24px;height:24px;border-radius:7px}
+#setBody.srvOpen .srv .ic2 svg,#setPopBody.srvOpen .srv .ic2 svg{width:13px;height:13px}
+#setBody.srvOpen .srv .nm,#setPopBody.srvOpen .srv .nm{font-size:13.5px;line-height:17px}
+#setBody.srvOpen .srv .ds2,#setPopBody.srvOpen .srv .ds2{font-size:10.5px;line-height:13px}
+#setBody.srvOpen .srv .st svg,#setPopBody.srvOpen .srv .st svg{width:15px;height:15px}
+#setBody.srvOpen .srvsec,#setPopBody.srvOpen .srvsec{padding:10px 8px 4px}
+#settings.srvView{max-height:min(62dvh,480px)!important}
+@media (max-width:767px){
+  #settings.srvView{max-height:min(62dvh,480px)!important}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #settings.srvView{max-height:calc(100dvh - 110px)!important}
+}
+
+/* ---------- 7) cloud Server sheet chhoti: ek time mein 5 servers ----------
+   User order: "uper jo cloud wala button he usme jo servers he
+   uska inner page size kam karo ek time me 5 show ho".
+   Sirf cloud icon wali sheet (#srvPanel) par rows compact aur
+   scroll window itna rakha hai ke 5 servers ek nazar mein aayen.
+   Settings ke andar wala page aur baqi sab pehle jaisa hi hai. */
+#srvPanel{max-height:none!important}
+#srvPanel .popHead{padding:9px 12px}
+#srvPanelBody{padding:5px 7px 8px}
+#srvPanel .srv{padding:6px 10px;border-radius:10px}
+#srvPanel .srv .ic2{width:24px;height:24px;border-radius:7px}
+#srvPanel .srv .ic2 svg{width:13px;height:13px}
+#srvPanel .srv .nm{font-size:13.5px;line-height:17px}
+#srvPanel .srv .ds2{font-size:10.5px;line-height:13px}
+#srvPanel .srv .st svg{width:15px;height:15px}
+#srvPanel .srvsec{padding:10px 8px 4px}
+#srvPanel .popScroll{max-height:266px}
+@media (max-width:767px){#srvPanel .popScroll{max-height:266px}}
+@media (min-width:768px){#srvPanel .popScroll{max-height:266px}}
+@media (orientation:landscape) and (max-height:500px){
+  #srvPanel .popScroll{max-height:150px}
+}
+
 /* ---------- settings sub-page popup (landscape): AMOLED ---------- */
 #setPop{background:#000!important;
   border:1px solid rgba(255,255,255,.14)!important;border-radius:22px!important;
@@ -1534,7 +1597,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
   <!-- servers popover -->
   <div class="popBk hidden" id="popBk"></div>
   <div class="popover hidden" id="srvPanel" role="dialog" aria-label="Servers">
-    <div class="popHead"><svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg><span>Servers<span id="srvCount">28 servers available</span></span></div>
+    <div class="popHead"><svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg><span>Servers</span></div>
     <div class="popScroll" id="srvPanelBody"></div>
   </div>
 
@@ -1558,7 +1621,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
     <div class="handle" id="setHandle"></div>
     <div class="drHead">
       <button class="bkbtn hidden" id="setBack"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg><span>Back</span></button>
-      <div class="tt"><h3><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span id="setTitle">Settings</span></h3><p id="setSub">Customize your playback experience.</p></div>
+      <div class="tt"><h3><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span id="setTitle">Settings</span></h3><p id="setSub" class="hidden"></p></div>
       <button class="xbtn" id="btnCloseSet" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
     </div>
     <div class="drBody" id="setBody"></div>
@@ -4257,8 +4320,9 @@ function srvListsHtml(){
   return h;
 }
 function srvListsHtmlIn(){
-  var h = '<div class="srvInCount"><span class="dot"></span><span><b>' + SERVERS.length + " servers</b> available — tap to switch instantly</span></div>";
-  return h + srvListsHtml();
+  /* guide text hata diya hai (user order) — andar wala page bhi
+     seedha server list dikhata hai, koi count/hint line nahi. */
+  return srvListsHtml();
 }
 function renderSrvPanel(){
   var body = $("srvPanelBody");
@@ -4266,7 +4330,6 @@ function renderSrvPanel(){
   var sc = body.scrollTop;
   body.innerHTML = srvListsHtml();
   body.scrollTop = sc;
-  var sc2 = $("srvCount"); if (sc2) sc2.textContent = SERVERS.length + " servers available";
 }
 /* ONE delegated listener for the whole panel: re-renders can never orphan it. */
 $("srvPanelBody").addEventListener("click", function(e){
@@ -7168,7 +7231,6 @@ function sectionBodies(){
     mediaBody += srow("pip", "Picture-in-Picture", "", "pip", mi++);
   }
   /* v6.123: visible PMT-probe failure note (single-label lanes). */
-  if (native && typeof LANG_PROBE_NOTE === "string" && LANG_PROBE_NOTE) mediaBody += '<p class="cardnote">' + LANG_PROBE_NOTE + '</p>';
   if (!mediaBody) mediaBody = '<p class="cardnote">This stream has no quality or audio tracks.</p>';
   var mediaParts = [];
   if (hasQuality()) mediaParts.push(qualityLabel);
@@ -7208,7 +7270,6 @@ function buildSettingsHtml(forPop){
       vdRows += srow("ratio", "Aspect Ratio", aspectMode === "contain" ? "Fit" : aspectMode === "cover" ? "Crop" : "Fill", "aspect");
       vdRows += srow("pip", "Picture-in-Picture", "", "pip");
     }
-    if (isNativeLane() && typeof LANG_PROBE_NOTE === "string" && LANG_PROBE_NOTE) vdRows += '<p class="cardnote">' + LANG_PROBE_NOTE + "</p>";
     return vdTiles + '<div class="vdRows">' + vdRows + "</div>";
   }
   var html = "";
@@ -7263,20 +7324,23 @@ function buildSettingsHtml(forPop){
 function renderSettings(){
   var body = $("setBody");
   $("setTitle").textContent = SET_TITLES[setView] || "Settings";
-  $("setSub").textContent = setView === "main" ? "Customize your playback experience." : "";
   $("setBack").classList.toggle("hidden", setView === "main");
   body.innerHTML = buildSettingsHtml(false);
   /* v6.6: highlight the active option row in sub-views. */
   markSel(body);
   /* v6.7: one open section at a time — hide the rest, no mixing. */
   body.classList.toggle("sub", !!openSec);
+  /* inner Server page: compact 5-rows view (sirf servers view par) */
+  var isSrv = setView === "servers";
+  body.classList.toggle("srvOpen", isSrv);
+  $("settings").classList.toggle("srvView", isSrv);
   /* v6.18: while the landscape settings popup is open, mirror the drawer state into it. */
-  if (openPopId === "setPop" && isLandShort()) { var pb = $("setPopBody"); if (pb) { pb.innerHTML = buildSettingsHtml(true); markSel(pb); } }
+  if (openPopId === "setPop" && isLandShort()) { var pb = $("setPopBody"); if (pb) { pb.innerHTML = buildSettingsHtml(true); markSel(pb); pb.classList.toggle("srvOpen", isSrv); } }
 }
 function setPopTitle(){ return setView !== "main" ? (SET_TITLES[setView] || "Settings") : (SET_SEC_TITLES[openSec] || "Settings"); }
 function openSetPop(){
   $("setPopTitle").textContent = setPopTitle();
-  var pb = $("setPopBody"); pb.innerHTML = buildSettingsHtml(true); markSel(pb);
+  var pb = $("setPopBody"); pb.innerHTML = buildSettingsHtml(true); markSel(pb); pb.classList.toggle("srvOpen", setView === "servers");
   /* v6.25: openPop TOGGLES — calling it while setPop is already open CLOSES
      the popup (the landscape bug: tapping Quality/Audio inside the open
      category popup closed the whole settings page). Refresh in place. */
