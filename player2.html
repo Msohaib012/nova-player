@@ -3628,7 +3628,16 @@ async function probeVidrift(provider){
          se 404/CORS, is liye probe dead/unreachable. Wahi proven Netlify
          proxy ab un sab ke liye bhi: proxy pehle, relay uske baad, direct
          aakhir mein (direct tab bhi bachta hai jab host open ho). */
-      if (fmt === "hls") {
+      /* v6.163 ATLAS/TITAN RESTORE (his report 17:15 PKT — update ke baad
+         Atlas/Titan bhi band ho gaye): upar wala generic proxy-first block
+         sab HLS providers par lag gaya tha, Atlas/Titan samait. Un dono ke
+         hosts direct khulte thay (is liye pehle chalte thay), magar ab
+         verify sirf pehle 2 candidates (proxy wale) check karta hai — proxy
+         un hosts ke liye fail to lane dead. Is liye proxy/relay legs ab
+         SIRF un 4 ke liye hain jo pehle se band thay (Orion/Polaris/Lyra/
+         iarch-Hindi). Atlas/Titan wapas DIRECT-only — bilkul purani haalat.
+         BigBang ka apna special path upar unchanged hai, Rigel MP4 hai. */
+      if (fmt === "hls" && (provider === "orion" || provider === "polaris" || provider === "lyra" || provider === "iarch")) {
         list.push({ url: vidNetlifyProxyUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: vidRelayUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
@@ -3645,7 +3654,25 @@ async function probeVidrift(provider){
     if (allMp4) return { ok: true, streams: list, raw: d };
     var v = await verifyStreamList(list, 4000);
     if (v.verified) return { ok: true, streams: list, raw: d };
-    if (v.anyUnanswered) return unreach;
+    /* v6.163 LEG-AWARE VERIFY: mixed-leg lists (Orion/Polaris/Lyra/iarch)
+       mein verifyStreamList sirf pehle 2 candidates dekhta hai — dono
+       proxy wale fail hon to lane dead ho jata tha, halanke relay/direct
+       leg chal raha hota. Ab har leg (proxy / relay / direct) alag alag
+       verify hota hai; koi ek leg verified = lane ok. Single-leg lists
+       (Atlas/Titan direct, BigBang) par ye loop skip hai — purana rawaiya. */
+    var legs = [
+      list.filter(function(x){ return /bigbang-netlify-test\.netlify\.app/.test(x.url); }),
+      list.filter(function(x){ return /embed\.vidrift\.net\/api\/proxy/.test(x.url); }),
+      list.filter(function(x){ return !/bigbang-netlify-test\.netlify\.app/.test(x.url) && !/embed\.vidrift\.net\/api\/proxy/.test(x.url); })
+    ];
+    var sawUnanswered = v.anyUnanswered;
+    for (var li = 0; li < legs.length; li++) {
+      if (!legs[li].length || legs[li].length === list.length) continue;
+      var lv = await verifyStreamList(legs[li], 3000);
+      if (lv.verified) return { ok: true, streams: list, raw: d };
+      if (lv.anyUnanswered) sawUnanswered = true;
+    }
+    if (sawUnanswered) return unreach;
     return dead;
   } catch (e) { return unreach; }
 }
