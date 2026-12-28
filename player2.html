@@ -5439,8 +5439,12 @@ function maybeProbePmt(srvId){
   } catch (e) {}
 }
 var HLS_OPTS = { maxBufferLength: 30, renderTextTracksNatively: false,
-  manifestLoadingTimeOut: 20000, manifestLoadingMaxRetry: 1, manifestLoadingRetryDelay: 500,
-  levelLoadingTimeOut: 20000, levelLoadingMaxRetry: 2, levelLoadingRetryDelay: 500, levelLoadingMaxRetryTimeout: 20000,
+  /* v6.161 AUTHENTIC FAST SWITCH: the probe already verified the manifest
+     loads within ~3s (verifyStreamList), so a 20s manifest timeout (x1
+     retry + x3 handler restarts) made a truly dead manifest stall ~40-160s
+     before failover. 10s is still generous headroom over the verified 3s. */
+  manifestLoadingTimeOut: 10000, manifestLoadingMaxRetry: 1, manifestLoadingRetryDelay: 500,
+  levelLoadingTimeOut: 12000, levelLoadingMaxRetry: 2, levelLoadingRetryDelay: 500, levelLoadingMaxRetryTimeout: 20000,
   fragLoadingTimeOut: 8000, fragLoadingMaxRetry: 2, fragLoadingRetryDelay: 500, fragLoadingMaxRetryTimeout: 8000 };
 /* v6.153: visible HLS error logging (TEST only) — ERROR events were
    silent, so a stall showed only a spinner with no discriminating
@@ -5454,10 +5458,37 @@ function hlsErrLog(tag, data){
     if (!d.fatal) return;
     var key = (d.type || "?") + "/" + (d.details || "?") + "/fatal=" + !!d.fatal;
     var now = Date.now();
-    if (!d.fatal && hlsErrLog._last === key && (now - hlsErrLog._t) < 10000) return;
+    if (hlsErrLog._last === key && (now - hlsErrLog._t) < 10000) return;
     hlsErrLog._last = key; hlsErrLog._t = now;
     toast("HLS " + tag + ": " + key);
   } catch (e) {}
+}
+/* v6.161 LEVEL LABEL (Rivestream report): some manifests (Rivestream
+   hscow) carry NO RESOLUTION/BANDWIDTH — the playlist is a single
+   media playlist whose URL path carries the quality (/720/index_287.m3u8)
+   and hls.js reports height/width/bitrate all 0, so the quality menu
+   fell back to a meaningless "Level 1". The REAL height is readable
+   from the playing video (videoHeight, verified 720 on Rivestream).
+   Order: manifest height -> path segment (360/480/720/1080/2160) ->
+   playing video height (snapped to the standard ladder) -> bitrate
+   estimate. Only when every source is empty does "Level N" remain. */
+function levelLabel(lv, idx){
+  try {
+    if (lv && lv.height) return lv.height + "p";
+    var u = lv && lv.url ? String(lv.url) : "";
+    var m = u.match(/\/(360|480|720|1080|1440|2160|4320)\//);
+    if (m) return m[1] + "p";
+    if (typeof video !== "undefined" && video && video.videoHeight) {
+      var vh = video.videoHeight, ladder = [360, 480, 720, 1080, 1440, 2160, 4320], best = ladder[0], bd = 1e9;
+      for (var i = 0; i < ladder.length; i++) { var dd = Math.abs(ladder[i] - vh); if (dd < bd) { bd = dd; best = ladder[i]; } }
+      return best + "p";
+    }
+    if (lv && lv.bitrate) {
+      var b = lv.bitrate;
+      return (b >= 8000000 ? "2160p" : b >= 4500000 ? "1080p" : b >= 2500000 ? "720p" : b >= 1200000 ? "480p" : "360p");
+    }
+  } catch (e) {}
+  return "Level " + (idx + 1);
 }
 /* v6.160: Hindi-first default audio (his order — Falcon is OK, default
    Hindi, else English first). When a fresh HLS instance's manifest
@@ -5578,21 +5609,32 @@ function playPickedStream(st, pos, autoplay){
     hls.on(Hls.Events.LEVEL_SWITCHED, function(ev, data){
       try {
         if (hls.autoLevelEnabled) qualityLabel = "Auto";
-        else if (hls.levels && hls.levels[data.level] && hls.levels[data.level].height) qualityLabel = hls.levels[data.level].height + "p";
+        else if (hls.levels && hls.levels[data.level]) qualityLabel = levelLabel(hls.levels[data.level], data.level);
       } catch(e){}
       refreshSettingsIfOpen();
     });
     hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function(){ bindTextTracks(); refreshSettingsIfOpen(); });
     var _hlsNetRetry = 0, _hlsMediaRetry = 0;
     hls.on(Hls.Events.ERROR, function(ev, data){
-      hlsErrLog("play", data);
       if (!data || !data.fatal || hlsFailed) return;
       /* AniFlow seek/language fix: recover instead of killing the
          lane — network fatal restarts loading at the playhead,
          media fatal recovers the decoder; only then fail over. */
-      if (data.type === Hls.ErrorTypes.NETWORK_ERROR && _hlsNetRetry < 3) { _hlsNetRetry++; try { hls.startLoad(); } catch(e){} return; }
+      /* v6.161: a MANIFEST load/parse fatal is authentic dead evidence —
+         the probe verified this manifest ~seconds ago, so one restart
+         only, then fail over fast. The generic x3 network restarts stay
+         for fragment/level errors, which are usually transient. */
+      var _det = String(data.details || "");
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR && /manifest/i.test(_det)) {
+        if (_hlsNetRetry < 1) { _hlsNetRetry++; try { hls.startLoad(); } catch(e){} return; }
+      }
+      else if (data.type === Hls.ErrorTypes.NETWORK_ERROR && _hlsNetRetry < 3) { _hlsNetRetry++; try { hls.startLoad(); } catch(e){} return; }
       if (data.type === Hls.ErrorTypes.MEDIA_ERROR && _hlsMediaRetry < 2) { _hlsMediaRetry++; try { hls.recoverMediaError(); } catch(e){} return; }
-      hlsFailed = true; showSpin(false); failStream(serverName(curServer) + " stream failed");
+      /* v6.161: toast ONLY here — after every retry above is spent and
+         the lane truly fails over. Toasting at the first fatal (the old
+         position) showed "HLS play: networkError/..." even when the
+         retry recovered and playback was fine — a fake error. */
+      hlsFailed = true; showSpin(false); hlsErrLog("play", data); failStream(serverName(curServer) + " stream failed");
     });
   } else {
     try { video.referrerPolicy = "no-referrer"; } catch(e){} /* AniFlow MP4 host kisi bhi Referer par 429 deta hai — seek/language fix */
@@ -5669,13 +5711,12 @@ function preloadNative(srvId, streams){
     ph.on(Hls.Events.LEVEL_SWITCHED, function(ev, data){
       try {
         if (ph.autoLevelEnabled) qualityLabel = "Auto";
-        else if (ph.levels && ph.levels[data.level] && ph.levels[data.level].height) qualityLabel = ph.levels[data.level].height + "p";
+        else if (ph.levels && ph.levels[data.level]) qualityLabel = levelLabel(ph.levels[data.level], data.level);
       } catch(e){}
       refreshSettingsIfOpen();
     });
     ph.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function(){ bindTextTracks(); refreshSettingsIfOpen(); });
     ph.on(Hls.Events.ERROR, function(ev, data){
-      hlsErrLog("preload", data);
       if (data && data.fatal) {
         /* v6.52: a preload-phase failure must NEVER hijack the launcher.
            curServer is still null here, so the old failover printed "null
@@ -5693,7 +5734,10 @@ function preloadNative(srvId, streams){
            with no toast and no failover (cloud v6.54: Bolt checked, stale
            ARENAFLIX label, 40s spinner). An adopted fatal must fail over
            exactly like a fresh-load fatal. */
-        else if (!hlsFailed && curServer) { hlsFailed = true; showSpin(false); failStream(serverName(curServer) + " stream failed"); }
+        /* v6.161: the preload toast lives ONLY on this adopted branch —
+           a preload dying silently behind the launcher is not a user
+           failure and must never toast. */
+        else if (!hlsFailed && curServer) { hlsFailed = true; showSpin(false); hlsErrLog("preload", data); failStream(serverName(curServer) + " stream failed"); }
         else destroyPreload();
       }
     });
@@ -5744,10 +5788,17 @@ function failStream(why){
   try { if (isNativeLane() && curServer && curStreams && curStreams[curStreamIdx] && curStreams[curStreamIdx].url) dropLangUnionEntry(curServer, curStreams[curStreamIdx].url); } catch (e) {}
   try {
     if (isNativeLane() && curStreams && curStreams.length) {
-      for (var i = 0; i < curStreams.length; i++) {
+      /* v6.161 ONE AUTHENTIC RETRY: try at most ONE other stream of this
+         lane, then fail over to the NEXT server in list order. The old
+         loop walked every stream (a dead lane with 6 URLs burned minutes
+         and looked like fake switching) — and a retry that lands IS a
+         real retry, so transient failures still self-heal here. */
+      var _retriedOnce = false;
+      for (var i = 0; i < curStreams.length && !_retriedOnce; i++) {
         if (!triedStreamIdx[i]) {
           triedStreamIdx[i] = true;
           curStreamIdx = i;
+          _retriedOnce = true;
           playPickedStream(curStreams[i], resumePos, true);
           return;
         }
@@ -6000,7 +6051,11 @@ function nextFailoverCandidate(failedId){
        natives staying uncrossed). */
     for (var j = 0; j < SERVERS.length; j++) {
       var n = SERVERS[j];
-      if (n.lane !== "native" || n.id === failedId || v113UnreachDone[n.id]) continue;
+      /* v6.161: failChain members are already tried this chain — never
+         revisit one here (the old gate lacked this check, so the chain
+         could bounce back to a server it had already failed on: a fake,
+         out-of-order switch). List order stays strict. */
+      if (n.lane !== "native" || n.id === failedId || v113UnreachDone[n.id] || failChain.indexOf(n.id) >= 0) continue;
       if (!isNativeDead(n.id)) return n.id;
     }
     return s.id;
@@ -6097,7 +6152,11 @@ function openPlayer(srvId, manual){
          below. Native branch only — embeds never auto-switch. */
       var probeGuard = null;
       var unreachTries = 0; /* v6.113: unreachable retries for THIS lane visit only — at most 2 fresh re-probes (3 attempts total) in the auto chain, same lane, before moving on. Verified-dead answers never retry. */
-      var armProbeGuard = function(){ if (probeGuard) clearTimeout(probeGuard); probeGuard = setTimeout(function(){ probeGuard = null; if (curServer === srvId) { showSpin(false); failoverFrom(srvId, serverName(srvId) + ": no response"); } }, 60000); };
+      /* v6.161: 60s -> 12s. A verified probe settles in ~7s by design
+         (6s API deadline + 3s manifest verify, overlapped), so 12s is
+         honest headroom — a probe still silent at 12s is wedged and the
+         chain must move on fast, in list order, instead of sitting 60s. */
+      var armProbeGuard = function(){ if (probeGuard) clearTimeout(probeGuard); probeGuard = setTimeout(function(){ probeGuard = null; if (curServer === srvId) { showSpin(false); failoverFrom(srvId, serverName(srvId) + ": no response"); } }, 12000); };
       var probeAgain = function(fresh){
         armProbeGuard();
         /* v6.149: PLAY FIRST — a round-1 answer published while this wait
@@ -6352,7 +6411,7 @@ function armStuckWatch(){
       if (video.paused && playedOnce) { armStuckWatch(); return; }
       failStream(serverName(curServer) + " stream stuck");
     } catch (e) {}
-  }, 20000);
+  }, 12000); /* v6.161: 20s -> 12s — the window is still progress-gated (any bytes/time advance re-arms), so a lane with ZERO progress in 12s is authentically stuck and fails over fast; a slow-but-alive lane still re-arms on progress */
 }
 /* v6.74: CHAIN GUARD — the backstop the stuck watch could not be. The
    stuck watch is re-armed by playPickedStream, the `playing` event and
@@ -6384,7 +6443,7 @@ function armChainGuard(){
       if (lastProgressAt >= armedAt) { armChainGuard(); return; } /* v6.80: loading, not dead */
       failStream(serverName(curServer) + " did not start");
     } catch (e) {}
-  }, 35000);
+  }, 25000); /* v6.161: 35s -> 25s backstop — with the 12s stuck watch and the fast manifest timeouts, a never-starting attempt is already caught earlier; this stays only as the churn-proof backstop */
 }
 video.addEventListener("timeupdate", function(){ try { stuckLastTime = video.currentTime; } catch (e) {} });
 video.addEventListener("playing", function(){ showSpin(false); clearTimeout(playWatchdog); playWatchdog = null; chainActive = false; if (splashHold) { if (document.hidden) { /* v6.67: do not hide unseen — the visibility handler shows it on return */ } else maybeClearSplash(); /* v6.77: dismiss on playback, but not before the minimum beat and never with sound behind the splash — the old at-once dismiss (v6.75) made the launcher flash by unseen on fast nets */ } var firstPlay = !playedOnce; /* v6.111: only the attempt's FIRST 'playing' may rescue a dropped resume seek — later play/resume events must never yank the playhead after a deliberate user seek */ if (firstPlay) { try { applyResumeSeek(); } catch (e) {} } stuckLastTime = video.currentTime || 0; playedOnce = true; armStuckWatch(); delete LANE_DEAD[curServer]; /* v6.71: it plays — the cross lifts */ if (failoverToast) { failoverToast = false; try { setSrcLine(serverName(curServer), serverIndex(curServer)); } catch (e) {} toast("Playing on " + serverName(curServer), 5000); } /* v6.110: name the ACTUAL playing server — the failover toasts only ever named candidates being tried. v6.111: 5s so it survives the chain, and failStream re-arms the flag on every failure, so a dying stream's brief 'playing' can never spend it; setSrcLine above writes the LAUNCHER line (#lauSrcName, hidden while playing) — the visible top-left ARENAFLIX is the static .wmLock brand lockup and is intentionally unchanged; the toast + panel tick are the visible actual-server signals */ if ($("srvPanel") && $("srvPanel").classList.contains("open")) renderSrvPanel(); });
@@ -7293,7 +7352,10 @@ function buildSettingsHtml(forPop){
     if (lvls) {
       var hq = '<button class="srow" data-q="-1"><span class="ic">' + ico(ICONS.quality) + '</span><span class="lb">Auto</span>' + (qualityLabel === "Auto" ? '<span class="vl">' + ckSvg() + '</span>' : "") + '</button>';
       lvls.forEach(function(lv, i){
-        hq += '<button class="srow" data-q="' + i + '" style="animation-delay:' + ((i + 1) * 0.06).toFixed(2) + 's"><span class="ic">' + ico(ICONS.quality) + '</span><span class="lb">' + (lv.height ? lv.height + "p" : "Level " + (i + 1)) + "</span>" + (qualityLabel === (lv.height + "p") ? '<span class="vl">' + ckSvg() + '</span>' : "") + "</button>";
+        /* v6.161: levelLabel() — manifest height, else URL path /720/,
+           else real videoHeight. "Level N" only when truly nothing. */
+        var _ll = levelLabel(lv, i);
+        hq += '<button class="srow" data-q="' + i + '" style="animation-delay:' + ((i + 1) * 0.06).toFixed(2) + 's"><span class="ic">' + ico(ICONS.quality) + '</span><span class="lb">' + _ll + "</span>" + (qualityLabel === _ll ? '<span class="vl">' + ckSvg() + '</span>' : "") + "</button>";
       });
       html = hq;
     } else {
@@ -7376,7 +7438,7 @@ function onSettingsClick(e){
   if (q) {
     var qi = parseInt(q.getAttribute("data-q"), 10);
     /* v6.33: immediate switch — nextLevel alone only queues the level until the buffer drains (old quality kept playing until a seek). currentLevel forces the switch at once, from the same position. Auto (-1) stays nextLevel-only (ABR). */
-    if (hls) { hls.nextLevel = qi; if (qi >= 0) { try { hls.currentLevel = qi; } catch(e){} } qualityLabel = qi < 0 ? "Auto" : ((hls.levels[qi] && hls.levels[qi].height ? hls.levels[qi].height + "p" : "Level " + (qi + 1))); try { if (typeof hls.startLoad === "function") hls.startLoad(); } catch (e) {} /* v6.42: same re-kick as the audio switch — currentLevel flushes the whole buffer, an idle loader never refills it */ }
+    if (hls) { hls.nextLevel = qi; if (qi >= 0) { try { hls.currentLevel = qi; } catch(e){} } qualityLabel = qi < 0 ? "Auto" : levelLabel(hls.levels[qi], qi); try { if (typeof hls.startLoad === "function") hls.startLoad(); } catch (e) {} /* v6.42: same re-kick as the audio switch — currentLevel flushes the whole buffer, an idle loader never refills it */ }
     renderSettings(); return;
   }
   var au = e.target.closest("[data-au]");
