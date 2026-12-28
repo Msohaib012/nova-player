@@ -1906,19 +1906,46 @@ function fetchProxyMeta(){
    the title fetch (key stays server-side). One fetch per season; the
    drawer re-renders on arrival if it is open. */
 var EP_SEASON_DONE = {};
+/* v6.162 EP PREVIEW FIX (his report 17:02 PKT — seasons list sahi thi
+   lekin episode preview/stills nahi aa rahe thay): the season fetch used
+   ONLY the same-origin relative "/api/tmdb/..." route, which exists on
+   the arenaflix.co.uk host but is a plain 404 on the GitHub Pages test
+   origin (verified live 2026-12-28: status=404) — so on this player the
+   stills/names NEVER arrived and every card stayed a bare number.
+   Fix: Worker leg first (key server-side), then the host route, then
+   TMDB direct with the player key (already embedded for Velvet). First
+   answer WITH episodes wins; 404/empty falls through to the next leg. */
+function tmdbApiBase(){
+  var h = location.hostname || "";
+  if (h === "arenaflix-web.hidden-decodes.workers.dev" || /(^|\.)arenaflix\.co\.uk$/.test(h) || h === "arenaflix-pages.pages.dev") return "";
+  return "https://arenaflix-web.hidden-decodes.workers.dev";
+}
+function tmdbSeasonUrls(season){
+  var rel = "/api/tmdb/tv/" + MEDIA_TMDB + "/season/" + season;
+  var out = [];
+  var base = tmdbApiBase();
+  if (base) out.push(base + rel);
+  out.push(rel);
+  out.push("https://api.themoviedb.org/3/tv/" + MEDIA_TMDB + "/season/" + season + "?api_key=" + VELVET_TMDB_KEY);
+  return out;
+}
 function fetchSeasonMeta(season){
   if (MEDIA_TYPE !== "tv" || !MEDIA_TMDB || !season) return;
   if (EP_SEASON_DONE[season]) return;
   EP_SEASON_DONE[season] = true;
   if (typeof fetch !== "function") return;
-  var ctl = null;
-  try { ctl = new AbortController(); } catch (e) {}
-  var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch (e) {} }, 8000);
-  fetch("/api/tmdb/tv/" + MEDIA_TMDB + "/season/" + season, ctl ? { signal: ctl.signal } : undefined)
+  var urls = tmdbSeasonUrls(season), ui = 0;
+  function tryNext(){
+    if (ui >= urls.length) return;
+    var u = urls[ui++];
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) {}
+    var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch (e) {} }, 8000);
+    fetch(u, ctl ? { signal: ctl.signal } : undefined)
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(d){
       clearTimeout(to);
-      if (!d || !d.episodes || !d.episodes.length) return;
+      if (!d || !d.episodes || !d.episodes.length) { tryNext(); return; }
       if (!META.epStills) META.epStills = {};
       if (!META.epNames) META.epNames = {};
       var stills = [], names = [];
@@ -1933,9 +1960,16 @@ function fetchSeasonMeta(season){
          episode count — the chunk/demo counts were wrong. */
       if (!META.seasons) META.seasons = {};
       META.seasons[season] = d.episodes.length;
-      if (!$("epDrawer").classList.contains("hidden")) renderEpDrawer(false);
+      /* v6.162: openDrawerId check — the drawer carries BOTH "hidden"
+         (removed on open) and "open" classes; the old hidden-only test
+         was true even while open, so a season switch rendered once
+         BEFORE its stills arrived and never again (S2 cards stayed
+         bare). Re-render whenever the drawer is the open one. */
+      if (typeof openDrawerId !== "undefined" && openDrawerId === "epDrawer") renderEpDrawer(false);
     })
-    .catch(function(){ clearTimeout(to); });
+    .catch(function(){ clearTimeout(to); tryNext(); });
+  }
+  tryNext();
 }
 loadChunkMeta();
 fetchProxyMeta();
@@ -3178,11 +3212,23 @@ function vidFetchJson(url, ms){
 function vidGetBoot(){
   var key = MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
   if (VID_BOOT_CACHE[key]) return VID_BOOT_CACHE[key];
-  var p = vidFetchJson(vidBootUrl(), 12000).then(function(r){
-    if (!r.answered || !r.ok || !r.data) return null;
+  /* v6.162 VIDBOOT PROXY (his report 17:02 PKT — Orion/Hindi/Polaris/Lyra
+     nahi chal rahe): vidGetBoot ab tak sirf DIRECT embed.vidrift.net boot
+     mangta tha. Cloudflare aksar GitHub Pages origin par challenge/403
+     deta hai (token null) — phir saare Vidrift lanes unreachable. Pehle
+     direct, phir wahi Netlify bbproxy rasta jo BigBang streams ke liye
+     proven hai (boot bhi proxy se try). Source call bhi proxy leg
+     rakhta hai taake token mile to source bhi aa jaye. */
+  function bootFrom(r){
+    if (!r || !r.answered || !r.ok || !r.data) return null;
     var meta = r.data.meta || r.data || {};
     if (!meta.playbackToken) return null;
     return meta;
+  }
+  var p = vidFetchJson(vidBootUrl(), 12000).then(function(r){
+    var m = bootFrom(r);
+    if (m) return m;
+    return vidFetchJson(vidNetlifyProxyUrl(vidBootUrl()), 12000).then(bootFrom).catch(function(){ return null; });
   }).catch(function(){ return null; });
   VID_BOOT_CACHE[key] = p;
   p.then(function(m){ if (!m) delete VID_BOOT_CACHE[key]; });
@@ -3526,7 +3572,13 @@ async function probeVidrift(provider){
     var meta = await vidGetBoot();
     if (!meta) return unreach;
     var token = meta.playbackToken, parent = meta.parent || location.hostname;
-    var res = await vidFetchJson(vidSourceUrl(provider, token, parent), 15000);
+    /* v6.162 VIDBOOT PROXY: source bhi direct fail ho to Netlify proxy leg try karo */
+    var srcUrl = vidSourceUrl(provider, token, parent);
+    var res = await vidFetchJson(srcUrl, 15000);
+    if (!res.answered || !res.ok || !res.data) {
+      var res2 = await vidFetchJson(vidNetlifyProxyUrl(srcUrl), 15000);
+      if (res2.answered && res2.ok && res2.data) res = res2;
+    }
     if (!res.answered) return unreach;
     if (!res.ok || !res.data) return dead;
     var d = res.data;
@@ -3565,6 +3617,21 @@ async function probeVidrift(provider){
         list.push({ url: vidNetlifyProxyUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: vidRelayUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: u, name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        return;
+      }
+      /* v6.162 VIDPROXY (his report 17:02 PKT — BigBang/Atlas/Titan/Rigel
+         chal rahe hain, Orion/Hindi/Polaris/Lyra nahi): BigBang ko Netlify
+         proxy milta hai is liye uska Origin-locked host khul jata hai;
+         Atlas/Titan/Rigel bhi chal jate hain (hosts open hain ya MP4).
+         Baqi HLS providers (Orion/Polaris/Lyra/iarch-Hindi) sirf DIRECT
+         URL par thay — unke hosts bhi Origin-locked hain, GitHub origin
+         se 404/CORS, is liye probe dead/unreachable. Wahi proven Netlify
+         proxy ab un sab ke liye bhi: proxy pehle, relay uske baad, direct
+         aakhir mein (direct tab bhi bachta hai jab host open ho). */
+      if (fmt === "hls") {
+        list.push({ url: vidNetlifyProxyUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        list.push({ url: vidRelayUrl(u), name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         return;
       }
       list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
@@ -3907,7 +3974,23 @@ function closeDrawers(){
   maybeRearmWatchdog();
   barsAfterSheets(); /* v6.37: native lanes stay hidden until a manual tap */
 }
-function closeAllSheets(){ closePops(); closeDrawers(); }
+/* v6.162 DRAWER-CLOSE FIX (proven 2026-12-28 by stack trace): the auto
+   failover chain (openPlayer -> closeAllSheets) used to close EVERY sheet,
+   epDrawer included — so while the user browsed episodes, a background
+   probe failure closed the drawer mid-browse and stills arriving later
+   never re-rendered (S2 preview blank). closeAllSheets now preserves the
+   episodes drawer: popovers close, settings closes, epDrawer stays.
+   Manual closes (epBack / btnCloseEp / backdrop / swipe / Escape) call
+   closeDrawers() directly and are untouched. */
+function closeAllSheets(){
+  var keepEp = (typeof openDrawerId !== "undefined" && openDrawerId === "epDrawer");
+  closePops();
+  if (keepEp) {
+    var sm = $("epSeasonMenu"); if (sm) sm.classList.add("hidden");
+    return;
+  }
+  closeDrawers();
+}
 /* v6.3: settings values/previews used to freeze at whatever was true when the
    drawer opened — track lists arrive with the manifest, long after, on slow
    connections. Re-render in place (view, open section and scroll kept) whenever
@@ -4413,7 +4496,7 @@ $("epBody").addEventListener("click", function(e){
   var sb = e.target.closest("#epSeasonBtn");
   if (sb) { var menu = $("epSeasonMenu"); if (menu) menu.classList.toggle("hidden"); return; }
   var sn = e.target.closest("[data-season]");
-  if (sn) { curSeason = parseInt(sn.getAttribute("data-season"), 10); if (MEDIA_TYPE === "tv") fetchSeasonMeta(curSeason); renderEpDrawer(false); return; }
+  if (sn) { curSeason = parseInt(sn.getAttribute("data-season"), 10); if (MEDIA_TYPE === "tv") fetchSeasonMeta(curSeason); renderEpDrawer(false); var eb = $("epBody"); if (eb) eb.scrollTop = 0; return; }
   var nv = e.target.closest("[data-nav]");
   if (nv) { if (!nv.disabled) stepEpisode(parseInt(nv.getAttribute("data-nav"), 10)); return; }
   var ep = e.target.closest("[data-ep]");
