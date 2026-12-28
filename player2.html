@@ -1853,14 +1853,35 @@ function fetchProxyMeta(){
   if (META_HAS_DEMO || !MEDIA_TMDB || proxyMetaTried) return;
   proxyMetaTried = true;
   if (typeof fetch !== "function") return;
-  var ctl = null;
-  try { ctl = new AbortController(); } catch (e) {}
-  var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch (e) {} }, 8000);
-  fetch("/api/tmdb/" + (MEDIA_TYPE === "tv" ? "tv/" : "movie/") + MEDIA_TMDB, ctl ? { signal: ctl.signal } : undefined)
+  /* v6.164 SEASONS LIST FIX (his report 17:21 PKT — Breaking Bad season
+     sirf ek show ho raha tha, jabke 5 hain): fetchProxyMeta sirf
+     same-origin relative "/api/tmdb/..." mangta tha — GitHub Pages par
+     ye 404 hai, is liye d.seasons kabhi nahi aata tha aur drawer
+     default {1:8} par reh jata tha (sirf Season 1). Wahi Worker/TMDB
+     fallback legs lagaye jo v6.162 mein season stills ke liye lage:
+     Worker pehle, host route, phir TMDB direct. Pehla jawab jisme
+     seasons (TV) ya title (movie) ho, wahi apply hota hai. */
+  var rel = "/api/tmdb/" + (MEDIA_TYPE === "tv" ? "tv/" : "movie/") + MEDIA_TMDB;
+  var urls = [];
+  var base = (typeof tmdbApiBase === "function") ? tmdbApiBase() : "";
+  if (base) urls.push(base + rel);
+  urls.push(rel);
+  urls.push("https://api.themoviedb.org/3/" + (MEDIA_TYPE === "tv" ? "tv/" : "movie/") + MEDIA_TMDB + "?api_key=" + VELVET_TMDB_KEY);
+  var ui = 0;
+  function tryNext(){
+    if (ui >= urls.length) return;
+    var u = urls[ui++];
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) {}
+    var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch (e) {} }, 8000);
+    fetch(u, ctl ? { signal: ctl.signal } : undefined)
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(d){
       clearTimeout(to);
-      if (!d) return;
+      if (!d) { tryNext(); return; }
+      var hasSeasons = (MEDIA_TYPE === "tv" && d.seasons && d.seasons.length);
+      var hasTitle = !!(d.title || d.name);
+      if (!hasSeasons && !hasTitle) { tryNext(); return; }
       /* v6.77: seasons are ALWAYS applied from TMDB — the drawer showed
          1 season / wrong counts from the chunk default {1:8} (his
          complaint: 5-season shows listed 1 season, counts wrong). The
@@ -1898,7 +1919,53 @@ function fetchProxyMeta(){
       paintMetaTitles();
       buildPausedOv();
     })
-    .catch(function(){ clearTimeout(to); });
+    .catch(function(){ clearTimeout(to); tryNext(); });
+  }
+  tryNext();
+}
+/* v6.164b SEASONS LIST FIX-2 (proven 2026-12-28 by browser trace):
+   Breaking Bad (1396) par title chunk/logo se pehle aa jata hai, phir
+   META_TITLE_IS_FALLBACK=false ho jata hai aur fetchProxyMeta seasons
+   apply karne se pehle hi return kar deta hai — drawer default {1:8}
+   par reh jata hai (sirf Season 1). TMDB direct leg browser mein
+   HTTP 200 deta hai (seasons 0:9,1:7,2:13,3:13,4:13,5:16) magar
+   player ki chain us tak kabhi nahi pohanchtay thi. Is liye seasons
+   ab ek ALAG chhota fetch se aate hain jo title gate ko nahi dekhta:
+   Worker leg, phir TMDB direct. Aate hi saare seasons META.seasons
+   mein, har season ki stills prefetch, drawer open ho to re-render. */
+var SEASONS_LIST_DONE = false;
+function fetchSeasonsList(){
+  if (SEASONS_LIST_DONE || MEDIA_TYPE !== "tv" || !MEDIA_TMDB || typeof fetch !== "function") return;
+  SEASONS_LIST_DONE = true;
+  var rel = "/api/tmdb/tv/" + MEDIA_TMDB;
+  var urls = [];
+  var base = (typeof tmdbApiBase === "function") ? tmdbApiBase() : "";
+  if (base) urls.push(base + rel);
+  urls.push("https://api.themoviedb.org/3/tv/" + MEDIA_TMDB + "?api_key=" + VELVET_TMDB_KEY);
+  var ui = 0;
+  function tryNext(){
+    if (ui >= urls.length) return;
+    var u = urls[ui++];
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) {}
+    var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch (e) {} }, 8000);
+    fetch(u, ctl ? { signal: ctl.signal } : undefined)
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){
+      clearTimeout(to);
+      if (!d || !d.seasons || !d.seasons.length) { tryNext(); return; }
+      if (!META.seasons) META.seasons = {};
+      d.seasons.forEach(function(s){
+        var sn = s.season_number;
+        if (sn > 0 && s.episode_count) META.seasons[sn] = s.episode_count;
+      });
+      Object.keys(META.seasons).forEach(function(k){ fetchSeasonMeta(parseInt(k, 10)); });
+      if (typeof openDrawerId !== "undefined" && openDrawerId === "epDrawer") renderEpDrawer(false);
+      else if (!$("epDrawer").classList.contains("hidden")) renderEpDrawer(false);
+    })
+    .catch(function(){ clearTimeout(to); tryNext(); });
+  }
+  tryNext();
 }
 /* v6.75: episode stills + real names for the drawer. The drawer already
    renders META.epStills / META.epNames (demo titles only) — real titles
@@ -1971,8 +2038,18 @@ function fetchSeasonMeta(season){
   }
   tryNext();
 }
+/* v6.164d KEY-TIMING FIX (proven 2026-12-28 by network trace): upar wali
+   saari calls (loadChunkMeta/fetchProxyMeta/fetchSeasonsList/
+   fetchSeasonMeta) yahan chalti hain, magar VELVET_TMDB_KEY asal mein
+   file mein BAAD mein banta hai — is liye pehli TMDB direct calls
+   api_key=undefined bhejti theen aur 401 par fail ho jati theen
+   (Breaking Bad: seasons sirf 1, stills khaali). Baad wali definition
+   wahi key dobara set karti hai, koi farq nahi. Key yahan pehle se
+   bana di gayi hai taake shuru ki calls bhi sahi jayen. */
+if (typeof VELVET_TMDB_KEY === "undefined" || !VELVET_TMDB_KEY) VELVET_TMDB_KEY = "340b676f5c88561441b6e38be7f15866";
 loadChunkMeta();
 fetchProxyMeta();
+fetchSeasonsList(); /* v6.164b: seasons list title gate ke baghair, hamesha */
 if (MEDIA_TYPE === "tv") fetchSeasonMeta(MEDIA_SEASON); /* v6.75: episode stills + names for the drawer */
 /* v6.6: official title art (logo) — the hero banner renders the movie's
    own logo image when one exists and falls back to styled text. The
@@ -6682,9 +6759,18 @@ window.addEventListener("orientationchange", function(){ if (document.fullscreen
    element is the catch-all; the resize event fires when intrinsic
    dimensions change. */
 var __cueRzT = 0;
-window.addEventListener("resize", function(){ clearTimeout(__cueRzT); __cueRzT = setTimeout(positionCues, 120); });
-video.addEventListener("resize", function(){ positionCues(); }); /* deferred lookup: positionCues lives in a later script block */
-try { if (window.ResizeObserver && video) new ResizeObserver(function(){ positionCues(); }).observe(video); } catch (e) {}
+/* v6.164c POSITIONCUES GUARD (proven 2026-12-28: PAGEERROR
+   "positionCues is not defined" on load): function declarations in a
+   LATER <script> block are NOT hoisted into this block, so the resize
+   handlers below threw ReferenceError before the seasons fetch at the
+   top of the file could... actually the throw happened on the first
+   resize tick and killed the tail of this block. Guard every call:
+   typeof check first, call only when defined. Caption placement is
+   cosmetic — it must never break seasons/metadata/playback. */
+function safePositionCues(){ try { if (typeof positionCues === "function") positionCues(); } catch (e) {} }
+window.addEventListener("resize", function(){ clearTimeout(__cueRzT); __cueRzT = setTimeout(safePositionCues, 120); });
+video.addEventListener("resize", function(){ safePositionCues(); });
+try { if (window.ResizeObserver && video) new ResizeObserver(function(){ safePositionCues(); }).observe(video); } catch (e) {}
 /* double-tap: touch (always when enabled) + mouse dblclick, ±15s */
 var lastTap = 0, lastTapSide = "";
 $("vw").addEventListener("touchstart", function(e){
