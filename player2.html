@@ -1469,6 +1469,21 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
   #srvPanel .popScroll{max-height:150px}
 }
 
+/* ---------- 8) cloud page: upar ki khaali jagah kam, 6th aadha ----------
+   User order: "our servers ke uper boht khaali space he ise kam
+   karo and 6th half ya first half 6th ka show ho jaye".
+   Head ke neeche section title ke upar wali padding kam kar di
+   hai, aur scroll window itna rakha hai ke 5 puray servers ke
+   saath 6th aadha nazar aaye — scroll ka pata chalta hai.
+   Sirf cloud sheet (#srvPanel) par, andar wala page pehle jaisa. */
+#srvPanel .popHead{padding:8px 12px 7px}
+#srvPanelBody{padding:2px 7px 8px}
+#srvPanel .srvsec{padding:7px 8px 4px}
+#srvPanel .srvsec:first-child{padding-top:5px}
+#srvPanel .popScroll{max-height:282px}
+@media (max-width:767px){#srvPanel .popScroll{max-height:282px}}
+@media (min-width:768px){#srvPanel .popScroll{max-height:282px}}
+
 /* ---------- settings sub-page popup (landscape): AMOLED ---------- */
 #setPop{background:#000!important;
   border:1px solid rgba(255,255,255,.14)!important;border-radius:22px!important;
