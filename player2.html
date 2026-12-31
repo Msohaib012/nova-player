@@ -3408,7 +3408,10 @@ async function probeBoltNetlify(){
         var proxied = { url: vidNetlifyProxyUrl(s.url), name: name, quality: String(q), format: "hls", subtitles: subs };
         list.push(proxied);
         hlsList.push(proxied);
-        list.push({ url: s.url, name: name, quality: String(q), format: "hls", subtitles: subs });
+        /* The direct Bolt manifest can answer while its fragments are
+           origin-blocked; HLS then burns retries before reaching the
+           already-verified Netlify stream. Keep only the proven proxy HLS
+           candidate here. Signed MP4s below remain direct. */
       } else if (fmt === "mp4") {
         /* VidBolt can return signed MP4s (e.g. TMDB 1117898) as well as HLS.
            Those CDN hosts are not handled by bbproxy; native video playback
