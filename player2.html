@@ -3286,6 +3286,25 @@ function vidFetchJson(url, ms){
     }).catch(function(){ return { answered: false, ok: false, status: 0, data: null }; });
   }).catch(function(){ if (to) clearTimeout(to); return { answered: false, ok: false, status: 0, data: null }; });
 }
+function vidRaceJson(urls, ms, isGood){
+  return new Promise(function(resolve){
+    var left = urls.length, done = false, last = null;
+    if (!left) { resolve({ answered: false, ok: false, status: 0, data: null }); return; }
+    urls.forEach(function(url){
+      vidFetchJson(url, ms).then(function(r){
+        if (done) return;
+        last = r;
+        if (isGood(r)) { done = true; resolve(r); return; }
+        left--;
+        if (!left) { done = true; resolve(last); }
+      }).catch(function(){
+        if (done) return;
+        left--;
+        if (!left) { done = true; resolve(last || { answered: false, ok: false, status: 0, data: null }); }
+      });
+    });
+  });
+}
 function vidGetBoot(){
   var key = MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
   if (VID_BOOT_CACHE[key]) return VID_BOOT_CACHE[key];
@@ -3302,11 +3321,11 @@ function vidGetBoot(){
     if (!meta.playbackToken) return null;
     return meta;
   }
-  var p = vidFetchJson(vidBootUrl(), 12000).then(function(r){
-    var m = bootFrom(r);
-    if (m) return m;
-    return vidFetchJson(vidNetlifyProxyUrl(vidBootUrl()), 12000).then(bootFrom).catch(function(){ return null; });
-  }).catch(function(){ return null; });
+  /* v6.165 FAST BOOT: direct Vidrift API aur allowlisted Netlify route race
+     together. Purana 12s+12s sequential walk Cloudflare challenges par
+     24 seconds tak waste kar sakta tha. */
+  var p = vidRaceJson([vidBootUrl(), vidNetlifyProxyUrl(vidBootUrl())], 9000, function(r){ return !!bootFrom(r); })
+    .then(bootFrom).catch(function(){ return null; });
   VID_BOOT_CACHE[key] = p;
   p.then(function(m){ if (!m) delete VID_BOOT_CACHE[key]; });
   return p;
@@ -3343,19 +3362,15 @@ function vidOriginalLabel(lang, meta, d){
    Origin https://msohaib012.github.io (this player) -> 404 Not Found,
    no Origin -> 200. So the direct manifest URL can never load from a
    GitHub Pages origin; Vidrift's own player works because it runs on
-   embed.vidrift.net. The fix tried here is Vidrift's relay route
-   (/api/proxy/hls?url=...), the same relay their player comments name,
-   with the direct URLs kept behind it as a second chance (some browsers
-   / networks got BigBang direct before). Relay-first ordering matters:
-   verifyStreamList checks the first candidates, so relay goes first. */
+   embed.vidrift.net. The Vidrift relay returned 403 in tests, so BigBang
+   uses only the Netlify proxy route already proven to play. */
 function vidRelayUrl(u){
   return "https://embed.vidrift.net/api/proxy/hls?url=" + encodeURIComponent(u);
 }
 /* Netlify proxy PROVEN 2026-12-27: BigBang direct/relay Cloudflare se
    block hota hai, lekin Netlify function se master/variant/audio/
    segments sab 200 aaye aur GitHub test origin se browser me asal
-   playback hua (1080p, 22 audio, time aage badha). Is liye BigBang
-   ke liye Netlify proxy sab se pehle, relay uske baad, direct aakhir me. */
+   playback hua (1080p, 22 audio, time aage badha). */
 function vidNetlifyProxyUrl(u){
   return "https://bigbang-netlify-test.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
 }
@@ -3381,18 +3396,32 @@ async function probeBoltNetlify(){
     if (!res.answered || !res.data) return unreach;
     var st = res.data.stream;
     if (!st || !st.sources || !st.sources.length) return dead;
-    var list = [];
+    var list = [], hlsList = [];
     st.sources.forEach(function(s){
       if (!s || !s.url) return;
-      var fmt = s.kind || s.format || (/\.m3u8/i.test(s.url) ? "hls" : "");
-      if (fmt !== "hls") return;
+      var fmt = String(s.kind || s.format || (/\.m3u8/i.test(s.url) ? "hls" : (/\.mp4(?:[?#]|$)/i.test(s.url) ? "mp4" : ""))).toLowerCase();
       var q = s.quality || (s.qualities && s.qualities.length ? s.qualities.join("/") : "Auto");
-      list.push({ url: vidNetlifyProxyUrl(s.url), name: "[Multi-Audio]", quality: String(q), format: "hls", subtitles: [] });
-      list.push({ url: s.url, name: "[Multi-Audio]", quality: String(q), format: "hls", subtitles: [] });
+      var lang = s.language || s.lang || s.label || "";
+      var name = lang ? ("[" + String(lang) + "]") : (fmt === "hls" ? "[Multi-Audio]" : "");
+      var subs = vidNormSubs(s.subtitles || s.subs || []);
+      if (fmt === "hls") {
+        var proxied = { url: vidNetlifyProxyUrl(s.url), name: name, quality: String(q), format: "hls", subtitles: subs };
+        list.push(proxied);
+        hlsList.push(proxied);
+        list.push({ url: s.url, name: name, quality: String(q), format: "hls", subtitles: subs });
+      } else if (fmt === "mp4") {
+        /* VidBolt can return signed MP4s (e.g. TMDB 1117898) as well as HLS.
+           Those CDN hosts are not handled by bbproxy; native video playback
+           uses their direct URLs, like the existing Rigel MP4 lane. */
+        list.push({ url: s.url, name: name, quality: String(q), format: "mp4", subtitles: subs });
+      }
     });
     if (!list.length) return dead;
     list = sortProbeStreams(list);
-    var v = await verifyStreamList(list, 4000);
+    /* MP4 fetch-verification is unreliable across CDN CORS policies; let the
+       video element make the real playback decision, as for Rigel. */
+    if (!hlsList.length) return { ok: true, streams: list, raw: res.data };
+    var v = await verifyStreamList(hlsList, 4000);
     if (v.verified) return { ok: true, streams: list, raw: res.data };
     if (v.anyUnanswered) return unreach;
     return dead;
@@ -3649,13 +3678,9 @@ async function probeVidrift(provider){
     var meta = await vidGetBoot();
     if (!meta) return unreach;
     var token = meta.playbackToken, parent = meta.parent || location.hostname;
-    /* v6.162 VIDBOOT PROXY: source bhi direct fail ho to Netlify proxy leg try karo */
+    /* v6.165: direct and allowlisted proxy source requests race; first valid JSON wins. */
     var srcUrl = vidSourceUrl(provider, token, parent);
-    var res = await vidFetchJson(srcUrl, 15000);
-    if (!res.answered || !res.ok || !res.data) {
-      var res2 = await vidFetchJson(vidNetlifyProxyUrl(srcUrl), 15000);
-      if (res2.answered && res2.ok && res2.data) res = res2;
-    }
+    var res = await vidRaceJson([srcUrl, vidNetlifyProxyUrl(srcUrl)], 10000, function(r){ return !!(r && r.answered && r.ok && r.data); });
     if (!res.answered) return unreach;
     if (!res.ok || !res.data) return dead;
     var d = res.data;
@@ -3691,9 +3716,9 @@ async function probeVidrift(provider){
            Agar naam English/ek language rahe to menu wahi ek language dikhata hai
            aur baaki 21 chhup jati hain — bilkul Falcon wale fix jaisa. */
         var bbName = "[Multi-Audio]";
+        /* GitHub-origin testing proved Netlify; Vidrift relay returns 403
+           and its direct manifests are Origin-locked. Skip those dead copies. */
         list.push({ url: vidNetlifyProxyUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        list.push({ url: vidRelayUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        list.push({ url: u, name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         return;
       }
       /* v6.162 VIDPROXY (his report 17:02 PKT — BigBang/Atlas/Titan/Rigel
