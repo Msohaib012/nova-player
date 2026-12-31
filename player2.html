@@ -2939,7 +2939,7 @@ async function spkFetchMeta(kind, id, season){
    tables. */
 var POKA_API = "https://vidrock.net/api";
 var POKA_LANGMAP = {english:"en",hindi:"hi",tamil:"ta",telugu:"te",kannada:"kn",malayalam:"ml",bengali:"bn",marathi:"mr",punjabi:"pa",gujarati:"gu",urdu:"ur",spanish:"es",french:"fr",german:"de",italian:"it",portuguese:"pt",russian:"ru",arabic:"ar",turkish:"tr",japanese:"ja",korean:"ko",chinese:"zh"};
-var POKA_HOST_RE = /(?:^|\.)(?:hscow\.com|fcxmb\.com)$/i;
+var POKA_HOST_RE = /(?:^|\.)(?:hscow\.com|fcxmb\.com|vedge\.cursed\.st)$/i;
 var POKA_BW = {2160:12000000, 1080:5000000, 720:2500000, 480:1200000, 360:700000, 0:2000000};
 var POKA_RES = {2160:3840, 1080:1920, 720:1280, 480:854, 360:640};
 var POKA_KEEP_LANGS = {en:1, hi:1, ta:1, te:1, kn:1, ml:1, bn:1, mr:1};
@@ -2971,6 +2971,15 @@ function pokaHeightOf(u){
     return m ? Number(m[1]) : 0;
   } catch (e) { return 0; }
 }
+function pokaQualityLabel(height){
+  if (height >= 1800) return "2160p";
+  if (height >= 900) return "1080p";
+  if (height >= 700) return "720p";
+  if (height >= 600) return "640p";
+  if (height >= 420) return "480p";
+  if (height >= 300) return "360p";
+  return height ? height + "p" : "Auto";
+}
 function pokaPlaylistDuration(text){
   if (text.trimStart().indexOf("#EXTM3U") !== 0) return 0;
   var total = 0;
@@ -2979,6 +2988,40 @@ function pokaPlaylistDuration(text){
     if (lines[i].indexOf("#EXTINF:") === 0) total += parseFloat(lines[i].slice(8)) || 0;
   }
   return total;
+}
+function pokaMasterVariants(text, base){
+  var lines = String(text || "").split(/\r?\n/), out = [];
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].indexOf("#EXT-X-STREAM-INF:") !== 0) continue;
+    var attrs = lines[i].slice(lines[i].indexOf(":") + 1);
+    var rm = attrs.match(/(?:^|,)RESOLUTION=(\d+)x(\d+)/i);
+    var bm = attrs.match(/(?:^|,)BANDWIDTH=(\d+)/i);
+    var uri = "";
+    for (var j = i + 1; j < lines.length; j++) {
+      var candidate = lines[j].trim();
+      if (!candidate || candidate.charAt(0) === "#") continue;
+      uri = candidate; break;
+    }
+    if (!uri) continue;
+    try { out.push({ url: new URL(uri, base).toString(), width: rm ? Number(rm[1]) : 0, height: rm ? Number(rm[2]) : 0, bandwidth: bm ? Number(bm[1]) : 0 }); } catch (e) {}
+  }
+  return out.sort(function(a, b){ return b.height - a.height || b.bandwidth - a.bandwidth; });
+}
+async function pokaInspectPlaylist(url, depth){
+  if ((depth || 0) > 3) return null;
+  var r = await spkFetchText(url, 10000);
+  if (!r.answered || !r.ok || String(r.text || "").trimStart().indexOf("#EXTM3U") !== 0) return null;
+  var variants = pokaMasterVariants(r.text, url);
+  if (variants.length) {
+    for (var i = 0; i < variants.length; i++) {
+      var child = await pokaInspectPlaylist(variants[i].url, (depth || 0) + 1);
+      if (child && child.duration > 0) return { duration: child.duration, height: variants[i].height || child.height || 0, width: variants[i].width || child.width || 0 };
+    }
+    return null;
+  }
+  var duration = pokaPlaylistDuration(r.text);
+  if (!duration) return null;
+  return { duration: duration, height: pokaHeightOf(url), width: 0 };
 }
 async function probePoka(){
   var dead = { ok: false, streams: [], unreachable: false };
@@ -3017,36 +3060,31 @@ async function probePoka(){
       origLang = String(meta.original_language || "en").toLowerCase();
     }
     var kept = [];
-    var results = await Promise.all(decoded.map(function(c){
-      return spkFetchText(c.url, 10000).then(function(r){
-        if (!r.answered || !r.ok) return null;
-        var dur = pokaPlaylistDuration(r.text);
+    var results = await Promise.all(decoded.map(async function(c){
+      try {
+        var info = await pokaInspectPlaylist(c.url, 0);
+        if (!info) return null;
         var floor = minutes ? Math.min(600, 60 * minutes * 0.6) : 60;
-        if (dur < floor) return null;
+        if (info.duration < floor) return null;
         if (meta) {
           if (origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
-          if (minutes > 0 && Math.abs(dur / 60 - minutes) > Math.max(6, 0.2 * minutes)) return null;
+          if (minutes > 0 && Math.abs(info.duration / 60 - minutes) > Math.max(6, 0.2 * minutes)) return null;
         }
-        return { c: c, dur: dur };
-      }).catch(function(){ return null; });
+        c.height = info.height || c.height || 0;
+        c.width = info.width || 0;
+        return { c: c, dur: info.duration };
+      } catch (e) { return null; }
     }));
     results.forEach(function(x){ if (x) kept.push(x); });
     if (!kept.length) return dead;
     var langs = [];
     kept.forEach(function(x){ if (langs.indexOf(x.c.lang) < 0) langs.push(x.c.lang); });
     var list = langs.map(function(lang){
-      var variants = kept.filter(function(x){ return x.c.lang === lang; })
+      var candidates = kept.filter(function(x){ return x.c.lang === lang; })
         .map(function(x){ return x.c; })
         .sort(function(a, b){ return b.height - a.height; });
-      var lines = ["#EXTM3U", "#EXT-X-VERSION:3"];
-      variants.forEach(function(v){
-        var resPart = v.height ? ",RESOLUTION=" + POKA_RES[v.height] + "x" + v.height : "";
-        lines.push("#EXT-X-STREAM-INF:BANDWIDTH=" + (POKA_BW[v.height] || POKA_BW[0]) + resPart);
-        lines.push(v.url);
-      });
-      var blob = new Blob([lines.join("\n") + "\n"], { type: "application/vnd.apple.mpegurl" });
-      var maxH = Math.max.apply(null, variants.map(function(v){ return v.height; }));
-      return { url: URL.createObjectURL(blob), name: "[" + variants[0].label + "]", quality: maxH ? maxH + "p" : "", format: "hls", subtitles: [], slowFrag: true };
+      var best = candidates[0];
+      return { url: best.url, name: "[" + best.label + "]", quality: pokaQualityLabel(best.height), format: "hls", subtitles: [], slowFrag: true };
     });
     return verifyStreamList(list, 3000).then(function(v){
       if (v.verified) return { ok: true, streams: list, raw: { poka: true, langs: langs } };
@@ -5664,9 +5702,9 @@ var HLS_OPTS = { maxBufferLength: 30, renderTextTracksNatively: false,
 /* v6.153: visible HLS error logging (TEST only) — ERROR events were
    silent, so a stall showed only a spinner with no discriminating
    evidence. v6.160: non-fatal errors are suppressed (slow lanes stall
-   briefly and recover — those toasts were noise, not failures); only
-   fatal errors toast. Fatal errors still fail over via the existing
-   handlers below. */
+   briefly and recover — those toasts were noise, not failures). v6.162:
+   fatal HLS details go to the browser console instead of a raw user-facing
+   toast; retries and authentic server failover remain unchanged. */
 function hlsErrLog(tag, data){
   try {
     var d = data || {};
@@ -5675,7 +5713,7 @@ function hlsErrLog(tag, data){
     var now = Date.now();
     if (hlsErrLog._last === key && (now - hlsErrLog._t) < 10000) return;
     hlsErrLog._last = key; hlsErrLog._t = now;
-    toast("HLS " + tag + ": " + key);
+    if (window.console && console.warn) console.warn("[Nova HLS " + tag + "] " + key, d);
   } catch (e) {}
 }
 /* v6.161 LEVEL LABEL (Rivestream report): some manifests (Rivestream
