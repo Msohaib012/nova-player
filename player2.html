@@ -1784,7 +1784,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.160"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.166"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2172,7 +2172,9 @@ var SERVERS = [
   { id: "aniflow", name: "AniFlow", lane: "native", rw: "aniflow", ds: "Native stream" },
   { id: "vbigbang", name: "Vidrift BigBang", lane: "native", rw: "vidrift:bigbang", ds: "Native stream" },
   { id: "vtitan", name: "Vidrift Titan", lane: "native", rw: "vidrift:titan", ds: "Native stream" },
-  { id: "vatlas", name: "Vidrift Atlas", lane: "native", rw: "vidrift:atlas", ds: "Native stream" },
+  /* v6.166: Atlas's native API is proxy-only from GitHub Pages; use Vidrift's
+     official embed and select its Atlas provider after the frame is ready. */
+  { id: "vatlas", name: "Vidrift Atlas", lane: "embed", ds: "Vidrift embed" },
   { id: "vlyra", name: "Vidrift Lyra", lane: "native", rw: "vidrift:lyra", ds: "Native stream" },
   { id: "vrigel", name: "Vidrift Rigel", lane: "native", rw: "vidrift:rigel", ds: "Native stream" },
   { id: "vpolaris", name: "Vidrift Polaris", lane: "native", rw: "vidrift:polaris", ds: "Native stream" },
@@ -2216,7 +2218,7 @@ function embedUrl(srv){
     if (MEDIA_TYPE === "tv") return "https://cinesrc.st/embed/tv/" + MEDIA_TMDB + "?s=" + MEDIA_SEASON + "&e=" + MEDIA_EPISODE;
     return "https://cinesrc.st/embed/movie/" + MEDIA_TMDB;
   }
-  if (srv === "vidrift") {
+  if (srv === "vidrift" || srv === "vatlas") {
     if (MEDIA_TYPE === "tv") return "https://embed.vidrift.net/embed/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?exit=1";
     return "https://embed.vidrift.net/embed/movie/" + MEDIA_TMDB + "?exit=1";
   }
@@ -6116,6 +6118,7 @@ function disarmNxshaScale(){
   frame.style.width = ""; frame.style.height = ""; frame.style.transform = ""; frame.style.top = "";
 }
 function playEmbed(srv){
+  try { if (frame._bbTimer) { clearInterval(frame._bbTimer); frame._bbTimer = null; } } catch(e){}
   chainActive = false; /* an embed is showing — the chain resolved; its watchdog re-arms it on failure */
   resumePos = 0; failoverToast = false; resumeArmed = false; resumeTarget = 0; /* v6.110: an embed cannot resume a position (cross-origin) and its playback is unobservable — no stale resume, no later toast for this chain; v6.111: the armed seek dies with it too */
   var url = embedUrl(srv);
@@ -6163,6 +6166,7 @@ function playEmbed(srv){
      visible by a previous native lane would spin forever above the
      embed's own player. */
   showSpin(false);
+  frame._requestedVidriftProvider = srv === "vatlas" ? "atlas" : "";
   setFrameUrl(url);
   /* Vidrift BigBang (embed): the BigBang manifest host is Origin-locked
      to embed.vidrift.net (direct fetch from github.io = Failed to fetch,
@@ -6199,6 +6203,15 @@ frame.addEventListener("load", function(){
   var src = frame._curUrl || frame.getAttribute("src") || "";
   if (src && src !== "about:blank" && $("launcher").classList.contains("hidden")) showSpin(false);
   fitNxshaScale(); /* v6.123: re-fit after the embed loads (viewport settled) */
+  var wanted = frame._requestedVidriftProvider;
+  if (wanted && src.indexOf("embed.vidrift.net/embed/") >= 0) {
+    frame._requestedVidriftProvider = "";
+    setTimeout(function(){
+      if (curServer !== "vatlas") return;
+      try { frame.contentWindow.postMessage({ type: "vidrift:mobile-option", option: "provider", value: wanted }, "*"); } catch(e){}
+      try { frame.contentWindow.postMessage({ type: "vidrift:get-state" }, "*"); } catch(e){}
+    }, 750);
+  }
 });
 /* ---- embed watchdog: cross-origin iframes cannot report failure ---- */
 function cancelWatchdog(){
