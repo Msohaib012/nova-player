@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.169 (Ultrashow page race retry + 15s timeout for slow phone net) -->
-<title>Nova Player — v6.169</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.170 (Ultrashow session page cache — instant re-tap startup) -->
+<title>Nova Player — v6.170</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.169"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.170"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3082,6 +3082,25 @@ async function probeVidrift(provider){
    Yandex jawab ko worker (CORS) ke through mangwaya jata hai taake browser
    CORS block na ho, aur andar se signed master URL seedha extract hota hai. */
 function probeUltrashow(){
+  /* v6.170 (2027-01-01, phone verdict — "chala lekin kaafi time baad"):
+     panel tap par openPlayer hamesha FRESH probe chalata hai, is liye
+     har tap par poora Yandex page dobara mangwana parta tha aur slow
+     phone net par startup kaafi der lagta tha. Ab kamyab page session
+     mein cache hota hai (title+type+season+episode key par): dobara
+     probe mein page fetch skip ho jata hai aur signed URL seedha
+     nikalta hai. Token expiry ~5h hai, session cache us ke andar
+     mehfooz hai; page reload par cache khatam (fresh fetch hoga). */
+  var ultraCacheKey = "ultraPage|" + MEDIA_TMDB + "|" + MEDIA_TYPE + "|" + (MEDIA_TYPE === "tv" ? (MEDIA_SEASON + ":" + MEDIA_EPISODE) : "");
+  function ultraPageCached(){
+    try {
+      var c = window.__ultraPageCache;
+      if (c && c.key === ultraCacheKey && c.html && c.html.indexOf("master.m3u8") >= 0 && (Date.now() - c.at) < 4 * 60 * 60 * 1000) return Promise.resolve(c.html);
+    } catch (e) {}
+    return null;
+  }
+  function ultraPageStore(html){
+    try { window.__ultraPageCache = { key: ultraCacheKey, html: html, at: Date.now() }; } catch (e) {}
+  }
   var page = "https://p.ultrashow.club/?tmdb_id=" + MEDIA_TMDB + (MEDIA_TYPE === "tv" ? "&type=series&s=" + MEDIA_SEASON + "&e=" + MEDIA_EPISODE : "") + "&pub=bfalgchpm5e3";
   /* p.ultrashow.club CORS header nahi deta — browser direct fetch block
      hota hai (2027-01-01 phone verdict). Is liye page apne proxy worker
@@ -3163,9 +3182,9 @@ function probeUltrashow(){
       page
     ], 15000);
   }
-  var pageFetch = ultraPageOnce().catch(function(e1){
+  var pageFetch = ultraPageCached() || ultraPageOnce().catch(function(e1){
     return ultraPageOnce().catch(function(e2){ throw e2; });
-  });
+  }).then(function(html){ ultraPageStore(html); return html; });
   return pageFetch.then(function(html){
     var txt = html;
     try { txt = html.replace(/\\u0026/g, "&").replace(/\\u003d/g, "="); } catch (e) {}
