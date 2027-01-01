@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.167 (Ultrashow page via Yandex translate turbopages leg — US colo 404 fix) -->
-<title>Nova Player — v6.167</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.168 (Ultrashow content-aware page race — Yandex leg wins over fast worker 404) -->
+<title>Nova Player — v6.168</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.167"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.168"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3119,14 +3119,39 @@ function probeUltrashow(){
       });
     });
   }
+  /* v6.168 (2027-01-01, browser-verified): plain race kaam nahi karta —
+     worker-direct leg sirf 253ms mein 404 page la kar race jeet jata hai,
+     jabke worker-yandex leg 1355ms mein asal page (21215 bytes, HLS
+     present) deta hai. Is liye page race CONTENT-AWARE hai: sirf wohi
+     jawab jeet sakta hai jis mein master.m3u8 mojood ho; khaali/404 jawab
+     race se bahar ho jata hai aur Yandex leg ko mauka milta hai. */
+  function ultraRacePage(urls, ms){
+    return new Promise(function(resolve, reject){
+      var done = false, errs = 0, lastErr = null;
+      urls.forEach(function(u){
+        ultraFetchText(u, ms).then(function(t){
+          if (done) return;
+          if (t && t.indexOf("master.m3u8") >= 0) { done = true; resolve(t); return; }
+          errs++;
+          lastErr = new Error("no hls in page");
+          if (errs >= urls.length) { if (!done) reject(lastErr); }
+        }).catch(function(e){
+          if (done) return;
+          errs++;
+          lastErr = e;
+          if (errs >= urls.length) reject(e);
+        });
+      });
+    });
+  }
   /* v6.167: page legs — worker (GRU colo par kaam karta hai), Yandex
      translate turbopages (US colo par bhi asal page deta hai, worker ke
      through CORS ke liye), aur direct (CORS fail hoga lekin race mein
      rehta hai). Pehli kamyab jeet ti hai. */
   var yandexPage = "https://translate.yandex.com/translate?url=" + encodeURIComponent(page) + "&lang=en-ru";
-  var pageFetch = ultraRaceText([
-    WORKER + encodeURIComponent(page),
+  var pageFetch = ultraRacePage([
     WORKER + encodeURIComponent(yandexPage),
+    WORKER + encodeURIComponent(page),
     page
   ], 10000);
   return pageFetch.then(function(html){
