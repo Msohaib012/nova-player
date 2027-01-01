@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.171 (Ultrashow master direct-only — 480p rewrite always, faster start) -->
-<title>Nova Player — v6.171</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.172 (Vidrift BigBang fast — cdn=pl first, verify on fast CDN) -->
+<title>Nova Player — v6.172</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.171"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.172"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2111,6 +2111,18 @@ function probeQualRank(st){
   return 4;
 }
 function sortProbeStreams(list){
+  /* v6.172: BigBang CDN tie-break — cdn=pl (fern3.darkbright6.top segments)
+     bbproxy se bhi chalta hai; s3/b ke segment hosts proxy se 403/5s
+     timeout dete hain. Stable sort ke saath ye rank har jagah (probe,
+     verify, session union, playing list) pehle tez CDN ko rakhega. */
+  var bbRank = function(u){
+    var uu = String(u || "");
+    try { uu = decodeURIComponent(uu); } catch (e) {}
+    if (/cdn=pl\b/i.test(uu)) return 0;
+    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
+    if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
+    return 3;
+  };
   return list.slice().sort(function(a, b){
     var ta = probeLangToken(a), tb = probeLangToken(b);
     var pa = Object.prototype.hasOwnProperty.call(LANG_ORDER, ta) ? LANG_ORDER[ta] : 6;
@@ -2119,6 +2131,8 @@ function sortProbeStreams(list){
     if (pa === 6 && ta !== tb) return ta < tb ? -1 : 1;
     var qa = probeQualRank(a), qb = probeQualRank(b);
     if (qa !== qb) return qa - qb;
+    var ra = bbRank(a && a.url), rb = bbRank(b && b.url);
+    if (ra !== rb) return ra - rb;
     var ua = (a && a.url) || "", ub = (b && b.url) || "";
     return ua < ub ? -1 : (ua > ub ? 1 : 0);
   });
@@ -3033,6 +3047,29 @@ async function probeVidrift(provider){
       list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
     });
     if (!list.length) return dead;
+    /* v6.172 (2027-01-01, uska hukum: "vidrift BigBang bhi fast karo wo bhi
+       slow he boht"): BigBang ke 3 CDN streams (s3/b/pl) mein se player
+       pehla uthata hai. Sandbox browser timing (969681): tap-to-play
+       5.1-6.6s — do segment requests Netlify proxy par 5.1s latak gaye
+       (nexqora752 segment host proxy se 403/5s timeout, phir hls.js retry).
+       curl se teeno CDN check: cdn=pl (fern3.darkbright6.top segments)
+       bbproxy se bhi 200 aata hai (5.6s — Netlify ka apna ~5s floor),
+       jabke s3/b ke segment hosts bbproxy se 403 "host not allowed"
+       dete hain aur hls.js ko direct segment host par retry karna parta
+       hai. Fix: BigBang list ko cdn=pl wale Netlify stream se shuru karo
+       taake player seedha tez CDN uthaye; verify bhi isi par hoga
+       (verifyStreamList pehle candidates check karta hai). Baqi sab
+       backup mein rehte hain — koi stream remove nahi hota. */
+    if (provider === "bigbang") {
+      var bbRank = function(x){
+        var uu = String((x && x.url) || "");
+        if (/cdn=pl\b/i.test(decodeURIComponent(uu))) return 0;
+        if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
+        if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
+        return 3;
+      };
+      list.sort(function(a, b){ return bbRank(a) - bbRank(b); });
+    }
     list = sortProbeStreams(list);
     /* MP4 lanes (Rigel) cannot be fetch-verified the same way in every
        browser (host may 429 on Referer); let the player try and report.
@@ -3357,7 +3394,7 @@ function langUnionKey(srvId){
      nahi aa raha tha. Version badalne se purana cache ignore ho jayega aur naya
      probe saaf Multi-Audio naam ke saath aayega, phir menu hls.audioTracks se
      asal 22 renditions dikhayega. Sirf test player, live ko haath nahi. */
-  return "nova-lang-union-v2|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
+  return "nova-lang-union-v3|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.172: key bump — purani slow CDN tarteeb wala cache ignore, fresh probe saaf order ke saath */
 }
 function readLangUnion(srvId){
   try {
