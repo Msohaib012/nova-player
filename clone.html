@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-02 PKT: v6.202 CLONE (alag file clone.html — test.html untouched; launcher Nova wala hi, controls: Vidrift center play/pause + double-tap 10s, VidBolt bottom seek/volume/fullscreen bar + labeled Quality&Server/Audio&Subtitles buttons, Vidrift episodes/settings look) -->
-<title>Nova Clone — v6.202</title>
+<!-- pages-rebuild 2027-01-02 PKT: v6.203 CLONE (alag file clone.html — test.html untouched; launcher Nova wala hi, controls: Vidrift center play/pause + double-tap 10s, VidBolt bottom seek/volume/fullscreen bar + labeled Quality&Server/Audio&Subtitles buttons, Vidrift episodes/settings look) -->
+<title>Nova Clone — v6.203</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -851,7 +851,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
 #ctlRow{align-items:center;gap:2px}
 #ctlRow .sp{display:block !important;flex:1}
 #volSlider{accent-color:#fff}
-#btnNextEp{display:flex !important}
+#btnNextEp:not(.hidden){display:flex !important}
 .cbtn .vlab{display:none;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;margin-top:3px;white-space:nowrap}
 #btnAudio .vlab,#btnSubs .vlab{display:block}
 #btnAudio,#btnSubs{width:auto;min-width:56px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.10);backdrop-filter:blur(8px);flex-direction:column}
@@ -863,6 +863,35 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
 .epgrid{gap:10px}
 #ctlRow .onlyDesk{display:none !important}
 @media (min-width:768px){#centerCtl{gap:72px}#centerCtl .cbtn{width:64px;height:64px}#centerCtl #btnPlayC{width:76px;height:76px}}
+/* --- v6.203: desktop + mobile dono sizes --- */
+@media (min-width:768px){
+  #deskTitle h1{font-size:20px;line-height:26px}
+  #deskTitle{padding-bottom:2px}
+  #volSliderWrap{display:block;width:96px;opacity:1}
+  #volSlider{width:96px}
+}
+@media (max-width:767px){
+  #topbar .ttblock{display:block}
+  #volSliderWrap{display:block !important;width:56px;opacity:1}
+  #volSlider{width:56px}
+  #btnAudio,#btnSubs,#btnCloudTop{min-width:48px;padding:5px 8px}
+  .cbtn .vlab{font-size:9px}
+  #botblock{padding:24px 10px 8px}
+}
+@media (max-width:400px){
+  #volSliderWrap{width:44px}
+  #volSlider{width:44px}
+  #centerCtl{gap:9vw}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #centerCtl{gap:64px}
+  #centerCtl .cbtn{width:48px;height:48px}
+  #centerCtl #btnPlayC{width:58px;height:58px}
+  #centerCtl .cbtn svg{width:30px;height:30px}
+  #centerCtl #btnPlayC svg{width:40px;height:40px}
+  #botblock{padding:18px 12px 6px}
+}
+
 </style>
 <style>
 /* ===== launcher (loading screen, gA) ===== */
@@ -1513,7 +1542,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Clone v6.202"; } catch(e){}
+  try { document.title = META.title + " — Nova Clone v6.203"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
