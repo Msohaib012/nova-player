@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.176 (Polaris player-side playlist rewrite loader — relative/absolute URIs proxied) -->
-<title>Nova Player — v6.176</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.177 (Polaris double-level Blob rewrite — master+variant playlists proxied, segments via Vercel Referer proxy) -->
+<title>Nova Player — v6.177</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.176"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.177"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2141,10 +2141,11 @@ function sortProbeStreams(list){
      direct URL ko pehle le aayega aur verify fail hoga. */
   var polRank = function(u){
     var uu = String(u || "");
-    if (uu.indexOf("nova-polaris-proxy") >= 0) return 0;
+    if (uu.indexOf("blob:") === 0) return 0;
+    if (uu.indexOf("nova-polaris-proxy") >= 0) return 1;
     try { uu = decodeURIComponent(uu); } catch (e) {}
-    if (uu.indexOf("nova-polaris-proxy") >= 0) return 0;
-    return 1;
+    if (uu.indexOf("nova-polaris-proxy") >= 0) return 1;
+    return 2;
   };
   return list.slice().sort(function(a, b){
     var ta = probeLangToken(a), tb = probeLangToken(b);
@@ -2993,6 +2994,77 @@ function vidNetlifyProxyUrl(u){
 function vidPolarisProxyUrl(u){
   return "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=" + encodeURIComponent(u);
 }
+/* v6.177: Polaris double-level Blob rewrite. v6.175 ka transparent proxy
+   probe ke liye theek tha (master 200) lekin playback nahi chal raha tha:
+   hls.js master ke relative variant URIs (video/1080p/index.m3u8) ko proxy
+   URL ke against resolve karke .../api/video/1080p/index.m3u8 bana deta hai
+   (query gir jati hai), aur variant ke absolute segment URLs direct
+   nexovia par ja kar 403 hote hain (Referer chahiye). Browser mein proven:
+   fLoader is page ke hls.js build mein manifest ke liye use hi nahi hota
+   (isolated test: ctxTypes khaali, MANIFEST_PARSED phir bhi aaya), is liye
+   loader-rewrite (v6.176) kaam nahi karta. Hal: Bolt jaisa Blob, lekin do
+   levels tak — master fetch karke har variant/audio URI ko proxied
+   absolute URL banao, phir har variant/audio playlist bhi fetch karke us
+   ke segment URIs proxied karke Blob banao aur master mein wahi Blob URL
+   lagao. hls.js phir sirf proxied URLs + blob: master dekhta hai — koi
+   relative resolution nahi, koi direct segment nahi. */
+var POL_BLOB_SEQ = 0;
+async function polFetchText(url, ms){
+  var c = new AbortController();
+  var t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 6000);
+  try {
+    var r = await fetch(url, { signal: c.signal, credentials: "omit" });
+    if (!r.ok) return null;
+    return await r.text();
+  } catch (e) { return null; }
+  finally { clearTimeout(t); }
+}
+function polRewriteText(text, upstreamUrl, toUrl){
+  var lines = String(text).split(/\r?\n/), out = [], i, ln;
+  for (i = 0; i < lines.length; i++) {
+    ln = lines[i].trim();
+    if (!ln) continue;
+    if (ln.charAt(0) === "#") {
+      out.push(ln.replace(/URI="([^"]+)"/g, function(m, uri){
+        try { return 'URI="' + toUrl(new URL(uri, upstreamUrl).href) + '"'; } catch (e) { return m; }
+      }));
+    } else {
+      try { out.push(toUrl(new URL(ln, upstreamUrl).href)); } catch (e) { out.push(ln); }
+    }
+  }
+  return out.join("\n");
+}
+function polBlob(text){
+  POL_BLOB_SEQ++;
+  return URL.createObjectURL(new Blob([text], { type: "application/vnd.apple.mpegurl" }));
+}
+async function polVariantBlob(absUrl){
+  var text = await polFetchText(vidPolarisProxyUrl(absUrl), 6000);
+  if (!text || text.indexOf("#EXTM3U") !== 0) return null;
+  return polBlob(polRewriteText(text, absUrl, vidPolarisProxyUrl));
+}
+async function polMasterBlob(masterUrl){
+  var text = await polFetchText(vidPolarisProxyUrl(masterUrl), 6000);
+  if (!text || text.indexOf("#EXTM3U") !== 0) return null;
+  var lines = text.split(/\r?\n/), out = [], i, ln, abs, vb;
+  for (i = 0; i < lines.length; i++) {
+    ln = lines[i].trim();
+    if (!ln) continue;
+    if (ln.charAt(0) === "#") {
+      if (/^#EXT-X-MEDIA:/i.test(ln) && /URI="/i.test(ln)) {
+        ln = ln.replace(/URI="([^"]+)"/g, function(m, uri){
+          try { return 'URI="' + vidPolarisProxyUrl(new URL(uri, masterUrl).href) + '"'; } catch (e) { return m; }
+        });
+      }
+      out.push(ln);
+    } else {
+      try { abs = new URL(ln, masterUrl).href; } catch (e) { out.push(ln); continue; }
+      vb = /\.m3u8(\?|$)/i.test(abs) ? await polVariantBlob(abs) : null;
+      out.push(vb || vidPolarisProxyUrl(abs));
+    }
+  }
+  return polBlob(out.join("\n"));
+}
 /* Bolt native Netlify (2026-12-27, sirf test player): purana Bolt (castle-api ->
    purana Netlify vb) VidBolt ki Cloudflare block ki wajah se khaali hai. Naya
    rasta proven: vidbolt.pro/api/resolve ko bbproxy se JSON milta hai (token
@@ -3117,6 +3189,7 @@ async function probeVidrift(provider){
     var raw = d.streams || d.sources || [];
     if (!Array.isArray(raw) || !raw.length) return dead;
     var list = [];
+    var polPending = [];
     raw.forEach(function(s){
       if (!s) return;
       var lang = vidOriginalLabel(vidLangLabel(s), meta, d);
@@ -3161,9 +3234,13 @@ async function probeVidrift(provider){
          candidate, direct aakhir mein backup. Sirf polaris branch — baqi
          providers mutasir nahi hote. */
       if (provider === "polaris" && fmt === "hls") {
-        var polName = name || "[Multi-Audio]";
-        list.push({ url: vidPolarisProxyUrl(u), name: polName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        list.push({ url: u, name: polName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        /* v6.177: pehle double-level Blob (master+variants proxied), phir
+           transparent proxy, aakhir direct. Blob build async hai is liye
+           is branch ke streams probe ke baad list mein jode jate hain —
+           neeche provider==="polaris" post-step dekho. */
+        polPending.push({ u: u, name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), subtitles: subs });
+        list.push({ url: vidPolarisProxyUrl(u), name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        list.push({ url: u, name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         return;
       }
       list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
@@ -3191,6 +3268,20 @@ async function probeVidrift(provider){
         return 3;
       };
       list.sort(function(a, b){ return bbRank(a) - bbRank(b); });
+    }
+    /* v6.177: Polaris Blob streams pehle rakho (blob: = boltRank 0 /
+       polRank 1 — sortProbeStreams mein blob pehle aata hai), taake player
+       seedha rewritten master uthaye. Blob build fail ho to sirf proxy +
+       direct candidates rehte hain, lane pehle jaisa hi behave karega. */
+    if (provider === "polaris" && polPending.length) {
+      var polBlobs = [];
+      for (var pi = 0; pi < polPending.length; pi++) {
+        try {
+          var pbu = await polMasterBlob(polPending[pi].u);
+          if (pbu) polBlobs.push({ url: pbu, name: polPending[pi].name, quality: polPending[pi].quality, format: "hls", forceHls: true, subtitles: polPending[pi].subtitles });
+        } catch (e) {}
+      }
+      if (polBlobs.length) list = polBlobs.concat(list);
     }
     list = sortProbeStreams(list);
     /* MP4 lanes (Rigel) cannot be fetch-verified the same way in every
