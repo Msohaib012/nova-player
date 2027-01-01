@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-02 PKT: v6.203 CLONE (alag file clone.html — test.html untouched; launcher Nova wala hi, controls: Vidrift center play/pause + double-tap 10s, VidBolt bottom seek/volume/fullscreen bar + labeled Quality&Server/Audio&Subtitles buttons, Vidrift episodes/settings look) -->
-<title>Nova Clone — v6.203</title>
+<title>Nova Clone — v6.204</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -337,6 +337,12 @@ button:focus-visible,#seekTrack:focus-visible{outline:2px solid rgba(255,255,255
    the Vidly-only :not() lift rule below is deleted with them;
    .lane-fs lanes are now nxsha + vidrift only, both .lane-lifted. */
 #vw.lane-fs.lane-lifted #botblock{bottom:64px}
+#btnAudio,#btnSubs,#btnCloudTop{flex-direction:row !important;gap:6px;background:transparent !important;backdrop-filter:none;border-radius:999px}
+#btnAudio .vlab,#btnSubs .vlab,#btnCloudTop .vlab{margin-top:0;font-size:12px}
+#skThumb{border-radius:50%}
+@media (max-width:767px){
+  #timesRow{display:flex !important;justify-content:space-between;font-size:12px;color:#fff;padding:0 2px 2px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+}
 @media (orientation:landscape) and (max-height:500px){
   #vw.lane-fs.lane-lifted #botblock{bottom:76px}
   #vw.lane-fs.lane-nxsha #botblock{bottom:96px}
@@ -1283,9 +1289,9 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
 
   <!-- center controls: phone portrait only -->
   <div id="centerCtl">
-    <button class="cbtn" id="btnBack15C" aria-label="Backward 15 seconds"><svg viewBox="0 0 24 24"><path d="M12 2C17.5228 2 22 6.47715 22 12 22 17.5228 17.5228 22 12 22 6.47715 22 2 17.5228 2 12H4C4 16.4183 7.58172 20 12 20 16.4183 20 20 16.4183 20 12 20 7.58172 16.4183 4 12 4 9.53614 4 7.33243 5.11383 5.86492 6.86543L8 9H2V3L4.44656 5.44648C6.28002 3.33509 8.9841 2 12 2ZM8.5 8.5H10V15.5H8.5V8.5ZM16.75 8.5H12V12.75H14.875C15.2202 12.75 15.5 13.0298 15.5 13.375 15.5 13.7202 15.2202 14 14.875 14H12V15.5H14.875C16.0486 15.5 17 14.5486 17 13.375 17 12.2014 16.0486 11.25 14.875 11.25H13.5V10H16.75V8.5Z"/></svg></button>
+    <button class="cbtn" id="btnBack15C" aria-label="Backward 10 seconds"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="m11 5-7 7 7 7"/><path d="m20 5-7 7 7 7"/></svg></button>
     <button class="cbtn" id="btnPlayC" aria-label="Play or pause"><span id="playIcoC"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>
-    <button class="cbtn" id="btnFwd15C" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24"><path d="M12 2C6.47715 2 2 6.47715 2 12 2 17.5228 6.47715 22 12 22 17.5228 22 22 17.5228 22 12H20C20 16.4183 16.4183 20 12 20 7.58172 20 4 16.4183 4 12 4 7.58172 7.58172 4 12 4 14.4639 4 16.6676 5.11383 18.1351 6.86543L16.5001 8.5H12V12.75H14.875C15.2202 12.75 15.5 13.0298 15.5 13.375 15.5 13.7202 15.2202 14 14.875 14H12V15.5H14.875C16.0486 15.5 17 14.5486 17 13.375 17 12.2014 16.0486 11.25 14.875 11.25H13.5V10H16.75V9H22V3L19.5534 5.44648C17.72 3.33509 15.0159 2 12 2ZM8.5 8.5H10V15.5H8.5V8.5Z"/></svg></button>
+    <button class="cbtn" id="btnFwd15C" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="m4 5 7 7-7 7"/><path d="m13 5 7 7-7 7"/></svg></button>
   </div>
 
   <!-- double-tap indicators -->
@@ -1542,7 +1548,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Clone v6.203"; } catch(e){}
+  try { document.title = META.title + " — Nova Clone v6.204"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
