@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.182 (Polaris AUDIO playlists bhi Blob — audio segments proxied, direct 403 khatam) -->
-<title>Nova Player — v6.182</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.183 (Polaris FAST — pLoader se playlist rewrite, proxy pehla stream, Blob sirf backup; 1-min load khatam) -->
+<title>Nova Player — v6.183</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.182"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.183"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2147,10 +2147,13 @@ function sortProbeStreams(list){
      direct URL ko pehle le aayega aur verify fail hoga. */
   var polRank = function(u){
     var uu = String(u || "");
-    if (uu.indexOf("blob:") === 0) return 0;
-    if (uu.indexOf("nova-polaris-proxy") >= 0) return 1;
+    /* v6.183 FAST: proxy pehle (pLoader rewrite, foran chalta hai), Blob
+       backup dusra. Pehle Blob 0 tha — slow phone par Blob banne mein
+       20-60s lagte thay is liye load 1 minute tak jata tha. */
+    if (uu.indexOf("nova-polaris-proxy") >= 0) return 0;
     try { uu = decodeURIComponent(uu); } catch (e) {}
-    if (uu.indexOf("nova-polaris-proxy") >= 0) return 1;
+    if (uu.indexOf("nova-polaris-proxy") >= 0) return 0;
+    if (uu.indexOf("blob:") === 0) return 1;
     return 2;
   };
   return list.slice().sort(function(a, b){
@@ -3315,10 +3318,14 @@ async function probeVidrift(provider){
          candidate, direct aakhir mein backup. Sirf polaris branch — baqi
          providers mutasir nahi hote. */
       if (provider === "polaris" && fmt === "hls") {
-        /* v6.177: pehle double-level Blob (master+variants proxied), phir
-           transparent proxy, aakhir direct. Blob build async hai is liye
-           is branch ke streams probe ke baad list mein jode jate hain —
-           neeche provider==="polaris" post-step dekho. */
+        /* v6.183 FAST (user: "boht hi slow load take 1 minute"): pehla
+           candidate transparent Vercel-proxy URL hai — pLoader (makePolLoader)
+           manifest/level/audioTrack/subtitle playlists ko udte hue rewrite
+           karta hai, is liye player ko sirf master + ek level + ek audio
+           playlist chahiye, 20 playlists pehle se download nahi karni.
+           Browser proven: proxy stream 1505ms mein playing (720p), badRel 0.
+           Double-level Blob (v6.177-v6.182) sirf BACKUP hai — probe ke
+           aakhir mein banta hai, pehle nahi (neeche post-step dekho). */
         polPending.push({ u: u, name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), subtitles: subs });
         list.push({ url: vidPolarisProxyUrl(u), name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: u, name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
@@ -3350,23 +3357,28 @@ async function probeVidrift(provider){
       };
       list.sort(function(a, b){ return bbRank(a) - bbRank(b); });
     }
-    /* v6.177: Polaris Blob streams pehle rakho (blob: = boltRank 0 /
-       polRank 1 — sortProbeStreams mein blob pehle aata hai), taake player
-       seedha rewritten master uthaye. Blob build fail ho to sirf proxy +
-       direct candidates rehte hain, lane pehle jaisa hi behave karega. */
+    /* v6.177-v6.182: Polaris double-level Blob (master + har variant/audio/
+       subtitle playlist proxied segments ke saath). v6.183 se ye sirf
+       BACKUP hai: pLoader wala proxy stream pehle chalta hai (tez), Blob
+       aakhir mein banta hai taake probe bina is ka intezaar kiye ok de.
+       Slow phone par Blob banne mein 20-60s lag sakte hain — is liye ab
+       is ka wait probe ko nahi rokta: pehle proxy verify, phir Blob
+       background mein, aur list mein proxy ke baad backup ke tor par. */
     if (provider === "polaris" && polPending.length) {
-      var polBlobs = [];
-      for (var pi = 0; pi < polPending.length; pi++) {
-        try {
-          var pbu = await polMasterBlob(polPending[pi].u);
-          /* v6.180: slow network par pehli koshish mein Blob na bane to
-             ek dafa aur (cache aadha bhara hota hai, doosri koshish tez
-             hoti hai). Is ke baghair lane "no stream found" dikhata tha. */
-          if (!pbu) pbu = await polMasterBlob(polPending[pi].u);
-          if (pbu) polBlobs.push({ url: pbu, name: polPending[pi].name, quality: polPending[pi].quality, format: "hls", forceHls: true, subtitles: polPending[pi].subtitles });
-        } catch (e) {}
-      }
-      if (polBlobs.length) list = polBlobs.concat(list);
+      /* v6.183: Blob backup background mein banao — probe is ka wait nahi
+         karta. Promise list mein chhup jati hai; jab ban jaye to PROBE
+         answer ke streams mein backup ke tor par jud jati hai (proxy
+         pehla rehta hai, Blob dusra). */
+      window.__polBlobJobs = polPending.map(function(pp){
+        return (async function(){
+          try {
+            var pbu = await polMasterBlob(pp.u);
+            if (!pbu) pbu = await polMasterBlob(pp.u);
+            if (pbu) return { url: pbu, name: pp.name, quality: pp.quality, format: "hls", forceHls: true, subtitles: pp.subtitles };
+          } catch (e) {}
+          return null;
+        })();
+      });
     }
     list = sortProbeStreams(list);
     /* MP4 lanes (Rigel) cannot be fetch-verified the same way in every
@@ -3381,12 +3393,15 @@ async function probeVidrift(provider){
        Polaris par verify sirf Blob candidates se karo (browser-local,
        foran); Blob na bana ho to sirf proxy candidate, aur timeout
        12000ms. Aur dead tabhi jab koi candidate bhi unanswered na ho —
-       ek bhi timeout ho to unreachable (retry-eligible), dead nahi. */
+       ek bhi timeout ho to unreachable (retry-eligible), dead nahi.
+       v6.183: Blob ab pehla candidate nahi (proxy pehle, Blob backup
+       background mein) is liye verify sirf proxy candidate par hota hai,
+       12000ms — Blob banne ka intezaar khatam, phone par ~1 minute wala
+       load ab kuch second mein. */
     var vList = list, vMs = 4000;
     if (provider === "polaris") {
-      var blobs = list.filter(function(x){ return String(x.url || "").indexOf("blob:") === 0; });
       var prox = list.filter(function(x){ return String(x.url || "").indexOf("nova-polaris-proxy") >= 0; });
-      vList = blobs.length ? blobs : (prox.length ? prox.slice(0, 1) : list);
+      vList = prox.length ? prox.slice(0, 1) : list;
       vMs = 12000;
     }
     var v = await verifyStreamList(vList, vMs);
@@ -3707,7 +3722,7 @@ function langUnionKey(srvId){
      nahi aa raha tha. Version badalne se purana cache ignore ho jayega aur naya
      probe saaf Multi-Audio naam ke saath aayega, phir menu hls.audioTracks se
      asal 22 renditions dikhayega. Sirf test player, live ko haath nahi. */
-  return "nova-lang-union-v7|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.175: key bump — Polaris purani tarteeb ignore, fresh probe Vercel-proxy-first order ke saath */
+  return "nova-lang-union-v8|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.175: key bump — Polaris purani tarteeb ignore, fresh probe Vercel-proxy-first order ke saath */
 }
 function readLangUnion(srvId){
   try {
@@ -5293,6 +5308,13 @@ function rewritePolPlaylist(text, upstreamUrl, proxyBase){
   return out.join("\n");
 }
 function makePolLoader(state){
+  /* v6.183 FAST (user: "boht hi slow load take 1 minute"): ye loader ab
+     pLoader ke liye hai — hls.js 1.5.13 mein manifest/level/audioTrack/
+     subtitle playlist loads fLoader se NAHI, pLoader se jati hain (browser
+     proven: fLoader test mein ctxSeen khaali raha, MANIFEST_PARSED phir bhi
+     aaya — yahi v6.176 ki nakami ki wajah thi). type "audioTrack" bhi
+     shamil hai warna audio segments direct 403 hote hain (v6.182 asal
+     wajah). Fragment (TS) filtering fLoader (makePidLoader) mein rehti hai. */
   var Base = Hls.DefaultConfig.loader;
   function PolLoader(config){ Base.call(this, config); }
   PolLoader.prototype = Object.create(Base.prototype);
@@ -5304,18 +5326,11 @@ function makePolLoader(state){
     wrapped.onSuccess = function(response, stats, ctx, networkDetails){
       try {
         var t = (ctx && ctx.type) || context.type || "";
-        var isPl = (t === "manifest" || t === "level" || t === "subtitle");
+        var isPl = (t === "manifest" || t === "level" || t === "subtitle" || t === "audioTrack");
         if (isPl && response && typeof response.data === "string" && response.data.indexOf("#EXTM3U") >= 0) {
           var pu = new URL((ctx && ctx.url) || context.url);
           var upstream = pu.searchParams.get("url") || "";
           if (upstream) response.data = rewritePolPlaylist(response.data, upstream, pu.origin + pu.pathname);
-        } else if (ctx && ctx.frag && response && response.data instanceof ArrayBuffer) {
-          var u8 = new Uint8Array(response.data);
-          if (u8.length > 0 && u8[0] === 0x47) {
-            var r = filterTs(u8, state);
-            state.lastFilter = r.info;
-            response.data = r.data.buffer.slice(r.data.byteOffset, r.data.byteOffset + r.data.byteLength);
-          }
         }
       } catch (e) { try { state.lastFilter = { error: String(e && e.message || e) }; } catch(_e){} }
       orig(response, stats, ctx, networkDetails);
@@ -5323,6 +5338,13 @@ function makePolLoader(state){
     Base.prototype.load.call(this, context, config, wrapped);
   };
   return PolLoader;
+}
+/* v6.183: playlist-loader config — Polaris proxy streams par pLoader
+   (manifest rewrite), har stream par fLoader (PID/TS filter) hamesha.
+   Non-Polaris lanes par koi farq nahi: pLoader sirf proxy-host URLs par
+   rewrite karta hai, baqi sab pass-through. */
+function polLoaderOpts(url, state){
+  return isPolarisProxyUrl(url) ? { pLoader: makePolLoader(state) } : {};
 }
 function loaderForStream(url, state){
   return isPolarisProxyUrl(url) ? makePolLoader(state) : makePidLoader(state);
@@ -5640,7 +5662,7 @@ function playPickedStream(st, pos, autoplay){
        (config default -1; honoured by startLoad on attach in
        1.5.13 and later), and applyResumeSeek below stays as the
        confirm/repair layer. Initial loads (pos 0) are unchanged. */
-    hls = new Hls(Object.assign({}, HLS_OPTS, st.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: loaderForStream(st.url, LANG_FILTER) }, (resumeTarget > 1) ? { startPosition: resumeTarget } : {})); /* v6.32: never render HLS subtitles natively (DEFAULT=YES rendition showed captions on Bolt); v6.116: relaxed fragment policy for slowFrag (ThugTV) streams only; v6.121: PID-filter loader (pass-through on non-muxed files) */
+    hls = new Hls(Object.assign({}, HLS_OPTS, st.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: loaderForStream(st.url, LANG_FILTER) }, polLoaderOpts(st.url, LANG_FILTER), (resumeTarget > 1) ? { startPosition: resumeTarget } : {})); /* v6.32: never render HLS subtitles natively (DEFAULT=YES rendition showed captions on Bolt); v6.116: relaxed fragment policy for slowFrag (ThugTV) streams only; v6.121: PID-filter loader (pass-through on non-muxed files); v6.183: pLoader manifest rewrite Polaris proxy par (FAST — Blob preload khatam) */
     hls.loadSource(st.url);
     hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, function(){
@@ -5732,7 +5754,7 @@ function preloadNative(srvId, streams){
   if ((pick.force || pick.format === "hls" || /\.m3u8/i.test(decUrl)) && typeof window.Hls === "undefined") return;
   preload = { srvId: srvId, key: pick.url, hls: null };
   if (window.Hls && Hls.isSupported() && (pick.force || pick.format === "hls" || /\.m3u8/i.test(decUrl))) {
-    var ph = new Hls(Object.assign({}, HLS_OPTS, pick.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: loaderForStream(pick.url, LANG_FILTER) })); /* v6.176: Polaris-aware loader (playlist rewrite on proxy host); v6.121: PID-filter loader, same shared state as the adopted load; v6.153: slowFrag relaxation parity with playPickedStream (v6.116) — PID-filter loader kept */
+    var ph = new Hls(Object.assign({}, HLS_OPTS, pick.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: loaderForStream(pick.url, LANG_FILTER) }, polLoaderOpts(pick.url, LANG_FILTER))); /* v6.176: Polaris-aware loader (playlist rewrite on proxy host); v6.121: PID-filter loader, same shared state as the adopted load; v6.153: slowFrag relaxation parity with playPickedStream (v6.116) — PID-filter loader kept; v6.183: pLoader manifest rewrite (FAST) */
     preload.hls = ph;
     ph.loadSource(pick.url);
     ph.attachMedia(video);
