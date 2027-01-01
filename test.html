@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.191 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
-<title>Nova Player — v6.191</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.192 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
+<title>Nova Player — v6.192</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.191"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.192"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3879,8 +3879,27 @@ async function probeVelvet(){
           var ln = (ml[vi] || "").trim();
           if (ln && ln.charAt(0) !== "#" && !/^https?:\/\//i.test(ln)) {
             try { ml[vi] = new URL(ln, kswap).toString(); } catch (e) {}
+          } else if (ln) {
+            ml[vi] = ln.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
           }
         }
+        /* v6.192: har variant playlist bhi media2 mirror se Blob (Prime style)
+           taake phone par variant timeout na ho; segment/MAP URLs bhi
+           knight->media2 swap. Variant fetch fail ho to master wali line
+           media2 URL par hi rehti hai. */
+        var vJobs = [];
+        for (var vj = 0; vj < ml.length; vj++) {
+          var vl = (ml[vj] || "").trim();
+          if (vl && vl.charAt(0) !== "#" && /^https?:\/\//i.test(vl)) vJobs.push(vj);
+        }
+        await Promise.all(vJobs.map(function(vIdx){
+          return spkFetchText(ml[vIdx], 15000).then(function(vr){
+            if (vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0) {
+              var vt = String(vr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
+              try { ml[vIdx] = URL.createObjectURL(new Blob([vt], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
+            }
+          }).catch(function(){});
+        }));
         playUrl = URL.createObjectURL(new Blob([ml.join("\n")], { type: "application/vnd.apple.mpegurl" }));
       }
     } catch (e) { playUrl = VERP + encodeURIComponent(kurl); }
@@ -3933,7 +3952,7 @@ async function probeKnight(){
     for (var ki = 0; ki < klegs.length && !mtext; ki++) mtext = await kText(klegs[ki]);
     if (!mtext) return unreach;
     var playUrl = VERP + encodeURIComponent(ticketUrl);
-    try { if (window.Blob && window.URL && URL.createObjectURL) playUrl = URL.createObjectURL(new Blob([mtext], { type: "application/vnd.apple.mpegurl" })); } catch (e) { playUrl = VERP + encodeURIComponent(ticketUrl); }
+    try { if (window.Blob && window.URL && URL.createObjectURL) playUrl = URL.createObjectURL(new Blob([String(mtext).split("knight.thugtvrelay.icu").join("media2.thugtv.st")], { type: "application/vnd.apple.mpegurl" })); } catch (e) { playUrl = VERP + encodeURIComponent(ticketUrl); }
     var stream = { url: playUrl, name: "Knight", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
     return { ok: true, streams: [stream], raw: { knight: true } };
   } catch (e) { return unreach; }
