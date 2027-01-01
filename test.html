@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.174 (Bolt fix — Blob Auto stream sab se pehle, master request bacha) -->
-<title>Nova Player — v6.174</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.175 (Vidrift Polaris fix — Vercel Referer proxy pehla candidate, direct backup) -->
+<title>Nova Player — v6.175</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.174"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.175"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2135,6 +2135,17 @@ function sortProbeStreams(list){
     if (/\/v\/4k\//i.test(uu)) return 3;
     return 4;
   };
+  /* v6.175: Polaris rank — Vercel proxy (nova-polaris-proxy) sab se pehle.
+     Direct nexora/nexovia URLs Cloudflare 403 dete hain github Origin par,
+     is liye proxy ko hamesha aage rakhna hai warna alphabetical sort
+     direct URL ko pehle le aayega aur verify fail hoga. */
+  var polRank = function(u){
+    var uu = String(u || "");
+    if (uu.indexOf("nova-polaris-proxy") >= 0) return 0;
+    try { uu = decodeURIComponent(uu); } catch (e) {}
+    if (uu.indexOf("nova-polaris-proxy") >= 0) return 0;
+    return 1;
+  };
   return list.slice().sort(function(a, b){
     var ta = probeLangToken(a), tb = probeLangToken(b);
     var pa = Object.prototype.hasOwnProperty.call(LANG_ORDER, ta) ? LANG_ORDER[ta] : 6;
@@ -2148,6 +2159,11 @@ function sortProbeStreams(list){
        lata tha. Blob = 0 is liye sab se pehle. BigBang streams mein
        boltRank sab ko 4 deta hai (koi /v/main/ ya blob nahi) is liye
        unka order bilkul nahi badalta. */
+    /* v6.175: Polaris rank Bolt se bhi pehle — sirf Polaris streams mein
+       nova-polaris-proxy URL hota hai, baqi lanes mein sab ko 1 milta
+       hai is liye unka order bilkul nahi badalta. */
+    var pla = polRank(a && a.url), plb = polRank(b && b.url);
+    if (pla !== plb) return pla - plb;
     var ba = boltRank(a && a.url), bb2 = boltRank(b && b.url);
     if (ba !== bb2) return ba - bb2;
     var ra = bbRank(a && a.url), rb = bbRank(b && b.url);
@@ -2969,6 +2985,14 @@ function vidRelayUrl(u){
 function vidNetlifyProxyUrl(u){
   return "https://bigbang-netlify-test.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
 }
+/* v6.175: Polaris ke liye Vercel edge proxy — upstream ko
+   Referer: https://embed.vidrift.net/ bhejta hai (Polaris host ki asal
+   shart). Master/variant/audio/segment sab isi se guzarte hain; player
+   ke liye koi rewrite nahi chahiye kyunke proxy har URL ko transparent
+   fetch karke deta hai. */
+function vidPolarisProxyUrl(u){
+  return "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=" + encodeURIComponent(u);
+}
 /* Bolt native Netlify (2026-12-27, sirf test player): purana Bolt (castle-api ->
    purana Netlify vb) VidBolt ki Cloudflare block ki wajah se khaali hai. Naya
    rasta proven: vidbolt.pro/api/resolve ko bbproxy se JSON milta hai (token
@@ -3124,6 +3148,22 @@ async function probeVidrift(provider){
         list.push({ url: vidNetlifyProxyUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: vidRelayUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         list.push({ url: u, name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        return;
+      }
+      /* v6.175 (2027-01-01, uska hukum: "vidrift Polaris check karo yaar chal
+         nahi raha"): Polaris ka host (api.nexora728.top master + img.nexovia194.site
+         segments) sirf Referer https://embed.vidrift.net/ par 200 deta hai —
+         proven: browser direct "Failed to fetch" (github Origin par Cloudflare
+         403), bbproxy "host not allowed", relay 403, worker bhi Cloudflare
+         challenge (worker egress IP). Curl se Referer wala rasta 200 deta hai
+         aur Vercel edge proxy (nova-polaris-proxy) se master/variant/audio/
+         segment sab 200 (0.2-0.4s). Is liye Polaris ke liye Vercel proxy pehla
+         candidate, direct aakhir mein backup. Sirf polaris branch — baqi
+         providers mutasir nahi hote. */
+      if (provider === "polaris" && fmt === "hls") {
+        var polName = name || "[Multi-Audio]";
+        list.push({ url: vidPolarisProxyUrl(u), name: polName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
+        list.push({ url: u, name: polName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
         return;
       }
       list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
@@ -3476,7 +3516,7 @@ function langUnionKey(srvId){
      nahi aa raha tha. Version badalne se purana cache ignore ho jayega aur naya
      probe saaf Multi-Audio naam ke saath aayega, phir menu hls.audioTracks se
      asal 22 renditions dikhayega. Sirf test player, live ko haath nahi. */
-  return "nova-lang-union-v5|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.174: key bump — Blob peeche wali purani tarteeb ignore, fresh probe Blob-first order ke saath */
+  return "nova-lang-union-v6|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.175: key bump — Polaris purani tarteeb ignore, fresh probe Vercel-proxy-first order ke saath */
 }
 function readLangUnion(srvId){
   try {
