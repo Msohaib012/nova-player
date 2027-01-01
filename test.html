@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.198 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
-<title>Nova Player — v6.198</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.199 (Velvet/Knight PHONE FIX — Blob ke andar segment/MAP URLs bhi naye Vercel proxy2 par rewrite, media2 direct phone par band hai) -->
+<title>Nova Player — v6.199</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.198"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.199"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3917,14 +3917,44 @@ async function probeVelvet(){
             if (!rh || rh <= 720) vJobs.push(vj);
           }
         }
+        /* v6.199 PHONE FIX: variant Blob ke andar MAP/segment URLs abhi
+           media2 direct thay — phone par media2 direct band hai (diag
+           proven) is liye playback ruk jata tha. Ab har segment/MAP URL
+           bhi naye Vercel proxy2 par rewrite hota hai; master Blob mein
+           bachi 1080p/2160p lines bhi proxy2 par jati hain. */
+        function vSegRewrite(vt, baseUrl){
+          var out = [];
+          var vls = String(vt).split("knight.thugtvrelay.icu").join("media2.thugtv.st").split("\n");
+          for (var si = 0; si < vls.length; si++) {
+            var sl = vls[si];
+            var str = (sl || "").trim();
+            if (str && str.charAt(0) !== "#") {
+              var abs = str;
+              if (!/^https?:\/\//i.test(abs)) { try { abs = new URL(abs, baseUrl).toString(); } catch (e) {} }
+              out.push(VELP + encodeURIComponent(abs));
+            } else if (str.indexOf("#EXT-X-MAP") >= 0 && str.indexOf('URI="') >= 0) {
+              out.push(sl.replace(/URI="([^"]+)"/, function(m0, mu){
+                var mabs = mu;
+                if (!/^https?:\/\//i.test(mabs)) { try { mabs = new URL(mabs, baseUrl).toString(); } catch (e) {} }
+                return 'URI="' + VELP + encodeURIComponent(mabs) + '"';
+              }));
+            } else { out.push(sl); }
+          }
+          return out.join("\n");
+        }
         await Promise.all(vJobs.map(function(vIdx){
-          return spkFetchText(VELP + encodeURIComponent(ml[vIdx]), 15000).then(function(vr){ if (!(vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(ml[vIdx], 15000); return vr; }).then(function(vr){
+          var vBase = ml[vIdx];
+          return spkFetchText(VELP + encodeURIComponent(vBase), 15000).then(function(vr){ if (!(vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(vBase, 15000); return vr; }).then(function(vr){
             if (vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0) {
-              var vt = String(vr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
+              var vt = vSegRewrite(vr.text, vBase);
               try { ml[vIdx] = URL.createObjectURL(new Blob([vt], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
             }
           }).catch(function(){});
         }));
+        for (var vi2 = 0; vi2 < ml.length; vi2++) {
+          var vln2 = (ml[vi2] || "").trim();
+          if (vln2 && vln2.charAt(0) !== "#" && /^https?:\/\//i.test(vln2)) ml[vi2] = VELP + encodeURIComponent(vln2);
+        }
         /* v6.198: EXT-X-MEDIA (audio/subtitle) playlists bhi Blob — in ke
            andar segment URLs knight host par hotay hain (1027), master
            swap se nahi badalte. Har URI="..." ko fetch karke andar bhi
@@ -3961,7 +3991,8 @@ async function probeVelvet(){
         await Promise.all(mJobs.map(function(job){
           return spkFetchText(VELP + encodeURIComponent(job.uri), 15000).then(function(mr){ if (!(mr.answered && mr.ok && String(mr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(job.uri, 15000); return mr; }).then(function(mr){
             if (mr.answered && mr.ok && String(mr.text || "").indexOf("#EXTM3U") >= 0) {
-              var mt2 = String(mr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
+              /* v6.199: audio Blob ke andar bhi segment/MAP URLs proxy2 par. */
+              var mt2 = vSegRewrite(mr.text, job.uri);
               try {
                 var bUrl = URL.createObjectURL(new Blob([mt2], { type: "application/vnd.apple.mpegurl" }));
                 ml[job.idx] = ml[job.idx].replace('URI="' + job.uri + '"', 'URI="' + bUrl + '"');
@@ -4066,14 +4097,42 @@ async function probeKnight(){
             if (!kRh || kRh <= 720) kvJobs.push(kv);
           }
         }
+        /* v6.199 PHONE FIX (Knight): variant Blob ke andar MAP/segment
+           URLs bhi naye Vercel proxy2 par rewrite — media2 direct phone
+           par band hai. Bachi hui 1080p/2160p lines bhi proxy2 par. */
+        function kSegRewrite(kvt, kBase){
+          var out = [];
+          var kls = String(kvt).split("knight.thugtvrelay.icu").join("media2.thugtv.st").split("\n");
+          for (var si = 0; si < kls.length; si++) {
+            var sl = kls[si];
+            var str = (sl || "").trim();
+            if (str && str.charAt(0) !== "#") {
+              var abs = str;
+              if (!/^https?:\/\//i.test(abs)) { try { abs = new URL(abs, kBase).toString(); } catch (e) {} }
+              out.push(VELP + encodeURIComponent(abs));
+            } else if (str.indexOf("#EXT-X-MAP") >= 0 && str.indexOf('URI="') >= 0) {
+              out.push(sl.replace(/URI="([^"]+)"/, function(m0, mu){
+                var mabs = mu;
+                if (!/^https?:\/\//i.test(mabs)) { try { mabs = new URL(mabs, kBase).toString(); } catch (e) {} }
+                return 'URI="' + VELP + encodeURIComponent(mabs) + '"';
+              }));
+            } else { out.push(sl); }
+          }
+          return out.join("\n");
+        }
         await Promise.all(kvJobs.map(function(kIdx){
-          return spkFetchText(VELP + encodeURIComponent(kl[kIdx]), 15000).then(function(kvr){ if (!(kvr.answered && kvr.ok && String(kvr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(kl[kIdx], 15000); return kvr; }).then(function(kvr){
+          var kBase = kl[kIdx];
+          return spkFetchText(VELP + encodeURIComponent(kBase), 15000).then(function(kvr){ if (!(kvr.answered && kvr.ok && String(kvr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(kBase, 15000); return kvr; }).then(function(kvr){
             if (kvr.answered && kvr.ok && String(kvr.text || "").indexOf("#EXTM3U") >= 0) {
-              var kvt = String(kvr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
+              var kvt = kSegRewrite(kvr.text, kBase);
               try { kl[kIdx] = URL.createObjectURL(new Blob([kvt], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
             }
           }).catch(function(){});
         }));
+        for (var ki2 = 0; ki2 < kl.length; ki2++) {
+          var kln2 = (kl[ki2] || "").trim();
+          if (kln2 && kln2.charAt(0) !== "#" && /^https?:\/\//i.test(kln2)) kl[ki2] = VELP + encodeURIComponent(kln2);
+        }
         for (var ka = 0; ka < kl.length; ka++) {
           var kaLn = kl[ka] || "";
           if (kaLn.indexOf("TYPE=AUDIO") >= 0 && kaLn.indexOf("DEFAULT=YES") >= 0) {
@@ -4082,7 +4141,8 @@ async function probeKnight(){
               var kaR = await spkFetchText(VELP + encodeURIComponent(kaUm[1]), 15000);
               if (!(kaR.answered && kaR.ok && String(kaR.text || "").indexOf("#EXTM3U") >= 0)) kaR = await spkFetchText(kaUm[1], 15000);
               if (kaR.answered && kaR.ok && String(kaR.text || "").indexOf("#EXTM3U") >= 0) {
-                var kaT = String(kaR.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
+                /* v6.199: audio Blob ke andar bhi segment/MAP URLs proxy2 par. */
+                var kaT = kSegRewrite(kaR.text, kaUm[1]);
                 try { kl[ka] = kaLn.replace('URI="' + kaUm[1] + '"', 'URI="' + URL.createObjectURL(new Blob([kaT], { type: "application/vnd.apple.mpegurl" })) + '"'); } catch (e) {}
               }
             }
