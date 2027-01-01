@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.180 (Polaris slow-network fix — 12s timeout + retry + concurrency 4 + warm probe retry) -->
-<title>Nova Player — v6.180</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.181 (Polaris verify Blob-only + 12s — slow phone par dead nahi hoga) -->
+<title>Nova Player — v6.181</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.180"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.181"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2018,6 +2018,12 @@ function verifyStreamList(list, ms){
   var cands = [];
   function add(s){ if (s && cands.indexOf(s) < 0 && cands.length < 2) cands.push(s); }
   var i, hi = -1;
+  /* v6.181: blob: candidates pehle — Blob URL browser-local hota hai,
+     us ka verify network ka wait nahi karta (slow phone par bhi foran
+     ok). Warna parallel proxy/direct legs mein se direct wala foran
+     "dead" answer de kar poori list ko dead bana deta tha (ek unanswered
+     + ek dead = dead) — Polaris par "no stream found" ki asal wajah yahi thi. */
+  for (i = 0; i < list.length; i++) { if (String(list[i].url || "").indexOf("blob:") === 0) add(list[i]); }
   for (i = 0; i < list.length; i++) { if (/hindi/i.test(String(list[i].name || ""))) { hi = i; break; } }
   if (hi >= 0) add(list[hi]);
   if (list.length) add(list[0]);
@@ -3361,7 +3367,22 @@ async function probeVidrift(provider){
        HLS lanes verify the manifest first, exactly like other natives. */
     var allMp4 = list.every(function(x){ return /\.mp4/i.test(x.url) && !/\.m3u8/i.test(x.url); });
     if (allMp4) return { ok: true, streams: list, raw: d };
-    var v = await verifyStreamList(list, 4000);
+    /* v6.181 (user phone, proven): slow network par verify ka 4000ms
+       proxy master (diag mein 3188ms akela) ko kaat deta hai aur parallel
+       direct candidate foran dead de deta hai — ek unanswered + ek dead
+       mil kar lane dead ho jata tha ("no stream found", lane crossed).
+       Polaris par verify sirf Blob candidates se karo (browser-local,
+       foran); Blob na bana ho to sirf proxy candidate, aur timeout
+       12000ms. Aur dead tabhi jab koi candidate bhi unanswered na ho —
+       ek bhi timeout ho to unreachable (retry-eligible), dead nahi. */
+    var vList = list, vMs = 4000;
+    if (provider === "polaris") {
+      var blobs = list.filter(function(x){ return String(x.url || "").indexOf("blob:") === 0; });
+      var prox = list.filter(function(x){ return String(x.url || "").indexOf("nova-polaris-proxy") >= 0; });
+      vList = blobs.length ? blobs : (prox.length ? prox.slice(0, 1) : list);
+      vMs = 12000;
+    }
+    var v = await verifyStreamList(vList, vMs);
     if (v.verified) return { ok: true, streams: list, raw: d };
     if (v.anyUnanswered) return unreach;
     return dead;
