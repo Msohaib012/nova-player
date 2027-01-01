@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polaris Diagnostic</title>
+<style>
+body{background:#0b0b0f;color:#e8e8ee;font-family:system-ui,sans-serif;margin:0;padding:16px}
+h1{font-size:18px;margin:4px 0 12px}
+.row{background:#16161d;border:1px solid #2a2a35;border-radius:10px;padding:12px;margin-bottom:10px}
+.ok{color:#3ddc84;font-weight:700}
+.bad{color:#ff5d5d;font-weight:700}
+.warn{color:#ffb84d;font-weight:700}
+small{color:#9a9aa8}
+code{font-size:12px;word-break:break-all}
+</style>
+</head>
+<body>
+<h1>Polaris Diagnostic — Spider-Man 969681</h1>
+<div class="row" id="s1">Step 1: Vidrift boot/source…</div>
+<div class="row" id="s2">Step 2: Master via Vercel proxy…</div>
+<div class="row" id="s3">Step 3: Variant playlist via proxy…</div>
+<div class="row" id="s4">Step 4: Segment via proxy…</div>
+<div class="row"><small id="ua"></small></div>
+<script>
+var PROXY = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
+function set(id, cls, txt){ var el=document.getElementById(id); el.innerHTML = '<span class="'+cls+'">'+txt+'</span>'; }
+function enc(u){ return PROXY + encodeURIComponent(u); }
+function withTimeout(p, ms){
+  return Promise.race([p, new Promise(function(_,rej){ setTimeout(function(){ rej(new Error('timeout '+ms+'ms')); }, ms); })]);
+}
+(async function(){
+  document.getElementById('ua').textContent = navigator.userAgent;
+  try {
+    var boot = await withTimeout(fetch("https://embed.vidrift.net/api/boot/movie/969681?exit=1",{credentials:"omit"}).then(function(r){return r.json();}), 12000);
+    var tok = boot && boot.playbackToken, parent = boot && boot.parent;
+    var srcUrl = "https://embed.vidrift.net/api/source/movie/969681?token="+encodeURIComponent(tok||"")+"&provider=polaris&parent="+encodeURIComponent(parent||location.hostname)+"&nofallback=1";
+    var src = await withTimeout(fetch(srcUrl,{credentials:"omit"}).then(function(r){return r.json();}), 15000);
+    var streams = (src && (src.streams||src.sources)) || [];
+    var u = streams.length && streams[0].url;
+    if (!u) throw new Error("no polaris stream in source: " + JSON.stringify(src).slice(0,200));
+    set('s1','ok','Step 1 OK — Polaris stream mila<br><code>'+u+'</code>');
+    var t0 = Date.now();
+    var mr = await withTimeout(fetch(enc(u),{credentials:"omit"}), 12000);
+    var mt = await mr.text();
+    if (mr.status !== 200 || mt.indexOf('#EXTM3U') !== 0) throw new Error('master status '+mr.status+', head: '+mt.slice(0,120));
+    set('s2','ok','Step 2 OK — master 200 ('+(Date.now()-t0)+'ms, '+mt.length+' bytes)');
+    var vm = mt.match(/^(video\/[^\s]+)$/m);
+    var vurl = vm ? new URL(vm[1], u).href : u.replace(/master\.m3u8.*$/,'video/720p/index.m3u8');
+    t0 = Date.now();
+    var vr = await withTimeout(fetch(enc(vurl),{credentials:"omit"}), 12000);
+    var vt = await vr.text();
+    if (vr.status !== 200 || vt.indexOf('#EXTM3U') !== 0) throw new Error('variant status '+vr.status+', head: '+vt.slice(0,120));
+    set('s3','ok','Step 3 OK — variant 200 ('+(Date.now()-t0)+'ms, '+vt.length+' bytes)');
+    var sm = vt.match(/^([^\s#][^\s]*)$/m);
+    if (!sm) throw new Error('variant mein segment line nahi mili');
+    var seg = new URL(sm[1], vurl).href;
+    t0 = Date.now();
+    var sr = await withTimeout(fetch(enc(seg),{credentials:"omit"}), 15000);
+    var buf = await sr.arrayBuffer();
+    if (sr.status !== 200 || buf.byteLength < 1000) throw new Error('segment status '+sr.status+', bytes '+buf.byteLength);
+    set('s4','ok','Step 4 OK — segment 200 ('+(Date.now()-t0)+'ms, '+buf.byteLength+' bytes). SAB THEEK — player cache purana hai, naya tab kholo.');
+  } catch(e) {
+    var cur = document.querySelector('.row span') ? null : null;
+    ['s1','s2','s3','s4'].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el.textContent.indexOf('…') >= 0 || el.textContent.indexOf('Step') === 0 && !el.querySelector('.ok')) {
+        if (!el.querySelector('.ok')) el.innerHTML = '<span class="bad">FAIL — '+String(e && e.message || e)+'</span>';
+      }
+    });
+    var failed = null;
+    ['s1','s2','s3','s4'].forEach(function(id){ if (!failed && !document.getElementById(id).querySelector('.ok')) failed = id; });
+    if (failed) set(failed,'bad','FAIL — '+String(e && e.message || e));
+  }
+})();
+</script>
+</body>
+</html>
