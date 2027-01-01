@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.170 (Ultrashow session page cache — instant re-tap startup) -->
-<title>Nova Player — v6.170</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.171 (Ultrashow master direct-only — 480p rewrite always, faster start) -->
+<title>Nova Player — v6.171</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.170"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.171"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3203,13 +3203,21 @@ function probeUltrashow(){
        Token (e/st) master URL se liya jata hai aur har rendition/variant
        URL par absolute form mein lagaya jata hai. Koi bhi step fail ho
        to original signed master URL hi stream rehta hai (purani behavior). */
+    /* v6.171 (2027-01-01, phone verdict — "boht slow he"): master fetch
+       pehle direct+worker race tha — worker tez jawab (250ms) aksar
+       jeet jata tha, us ka jawab pehle se proxy-rewritten hota hai
+       (URIs worker /proxy URLs), is liye hamara 480p rewrite aksar miss
+       ho jata tha aur 720p (khaali seg000 wala) shuru hota tha — playback
+       latak kar der se chalta tha. Ab master sirf DIRECT mangwaya jata
+       hai (media host CORS * hai, ~600-800ms) taake rewrite hamesha bane
+       aur 480p turant chale. Direct fail ho to signed master fallback. */
     var rewritten = null;
     try {
       var qIdx = hlsUrl.indexOf("?");
       var tok = qIdx >= 0 ? hlsUrl.substring(qIdx) : "";
       var baseUrl = qIdx >= 0 ? hlsUrl.substring(0, qIdx) : hlsUrl;
       var dirUrl = baseUrl.replace(/master\.m3u8$/, "");
-      rewritten = ultraRaceText([hlsUrl, WORKER + encodeURIComponent(hlsUrl)], 6000).then(function(masterTxt){
+      rewritten = ultraFetchText(hlsUrl, 6000).then(function(masterTxt){
         if (!masterTxt || masterTxt.indexOf("#EXTM3U") !== 0) return null;
         var lines = masterTxt.split(/\r?\n/);
         var outLines = ["#EXTM3U", "#EXT-X-VERSION:6"];
@@ -3224,7 +3232,7 @@ function probeUltrashow(){
             var auri = um[1];
             var aabs = /^https?:\/\//i.test(auri) ? auri : dirUrl + auri.replace(/^\.\//, "");
             if (aabs.indexOf("?") < 0) aabs += tok;
-            audioLines.push(ln.replace(/URI="[^"]+"/, 'URI="' + aabs + '"'));
+            audioLines.push(ln.replace(/URI="([^"]+)"/, 'URI="' + aabs + '"'));
           } else if (ln.indexOf("#EXT-X-STREAM-INF:") === 0) {
             var next = "";
             for (var j = i + 1; j < lines.length; j++) { var t = lines[j].trim(); if (t) { next = t; break; } }
@@ -3245,7 +3253,11 @@ function probeUltrashow(){
     } catch (e) { rewritten = null; }
     var finish = function(finalUrl){
       var list = [{ url: finalUrl, name: "Ultrashow", quality: "Auto", format: "hls", forceHls: true, subtitles: subs }];
-      return verifyStreamList(list, 4000).then(function(v){
+      /* v6.171: verify bound 4000 -> 2500ms — master hamne khud fetch
+         karke #EXTM3U confirm kiya hota hai (direct leg), verify sirf
+         Blob/fallback URL ka halka sa check hai; lamba bound slow net
+         par startup aur latkata tha. */
+      return verifyStreamList(list, 2500).then(function(v){
         if (v.verified) return { ok: true, streams: list };
         if (v.anyUnanswered) return { ok: false, streams: [], unreachable: true };
         return { ok: false, streams: [], unreachable: false };
