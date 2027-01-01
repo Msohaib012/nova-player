@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.197 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
-<title>Nova Player — v6.197</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.198 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
+<title>Nova Player — v6.198</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.197"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.198"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3843,7 +3843,7 @@ async function probeVelvet(){
     var spath = kind === "tv" ? ("tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE) : ("movie/" + MEDIA_TMDB);
     var srcUrl = "https://media2.thugtv.st/api/stream/source/" + spath;
     var sr = await spkFetchText(srcUrl, 20000);
-    /* v6.197 PHONE FIX: media2 source phone se seedha nahi aata (diag
+    /* v6.198 PHONE FIX: media2 source phone se seedha nahi aata (diag
        proven: "source nahi mila"). Jina leg sandbox proven ready hai
        aur Prime ticket phone par Jina se hi milta tha — yahan bhi
        Jina fallback rakho: direct fail ho to Jina se source lo. */
@@ -3864,6 +3864,8 @@ async function probeVelvet(){
     if (!sj || sj.status !== "ready" || !sj.source || !sj.source.url) return dead;
     var kurl = sj.source.url;
     var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
+    /* v6.198: naya public Vercel proxy2 — media2 ko 200 deta hai (purana polaris proxy media2 par 403). Phone par media2 direct band hai is liye proxy2 pehla leg, baqi direct/purana backup. */
+    var VELP = "https://nova-velvet-proxy2-mkdrivedata-2285.vercel.app/api/proxy?url=";
     function vText(u){
       return spkFetchText(u, 20000).then(function(r){
         if (r.answered && r.ok && String(r.text || "").indexOf("#EXTM3U") === 0) return r.text;
@@ -3883,7 +3885,7 @@ async function probeVelvet(){
       });
     }
     var kswap = kurl.replace("knight.thugtvrelay.icu", "media2.thugtv.st");
-    var mtext = await vRace([kswap, VERP + encodeURIComponent(kurl), kurl]);
+    var mtext = await vRace([VELP + encodeURIComponent(kswap), kswap, VERP + encodeURIComponent(kurl), kurl]);
     if (!mtext) return unreach;
     var playUrl = VERP + encodeURIComponent(kurl);
     try {
@@ -3897,7 +3899,7 @@ async function probeVelvet(){
             ml[vi] = ln.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
           }
         }
-        /* v6.197: har variant playlist bhi media2 mirror se Blob (Prime style)
+        /* v6.198: har variant playlist bhi media2 mirror se Blob (Prime style)
            taake phone par variant timeout na ho; segment/MAP URLs bhi
            knight->media2 swap. Variant fetch fail ho to master wali line
            media2 URL par hi rehti hai. */
@@ -3905,7 +3907,7 @@ async function probeVelvet(){
         for (var vj = 0; vj < ml.length; vj++) {
           var vl = (ml[vj] || "").trim();
           if (vl && vl.charAt(0) !== "#" && /^https?:\/\//i.test(vl)) {
-            /* v6.197 FAST: sirf 720p/480p variants Blob — 4K/1080p variant
+            /* v6.198 FAST: sirf 720p/480p variants Blob — 4K/1080p variant
                playlists badi aur slow hoti hain, woh master mein media2
                URL par hi rehte hain (hls.js aksar 720p chunta hai). */
             var prevInf = "";
@@ -3916,24 +3918,24 @@ async function probeVelvet(){
           }
         }
         await Promise.all(vJobs.map(function(vIdx){
-          return spkFetchText(ml[vIdx], 15000).then(function(vr){
+          return spkFetchText(VELP + encodeURIComponent(ml[vIdx]), 15000).then(function(vr){ if (!(vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(ml[vIdx], 15000); return vr; }).then(function(vr){
             if (vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0) {
               var vt = String(vr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
               try { ml[vIdx] = URL.createObjectURL(new Blob([vt], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
             }
           }).catch(function(){});
         }));
-        /* v6.197: EXT-X-MEDIA (audio/subtitle) playlists bhi Blob — in ke
+        /* v6.198: EXT-X-MEDIA (audio/subtitle) playlists bhi Blob — in ke
            andar segment URLs knight host par hotay hain (1027), master
            swap se nahi badalte. Har URI="..." ko fetch karke andar bhi
            knight->media2 swap karke Blob bana do. */
-        /* v6.197 FAST: sirf DEFAULT=YES audio Blob (English) — 62 playlists
+        /* v6.198 FAST: sirf DEFAULT=YES audio Blob (English) — 62 playlists
            Blob karna 23s leta tha. Baqi audio/subtitle URIs media2 URL par
            hi rehte hain (master swap se); user jab doosri language chune
            ga to hls.js usi media2 playlist se load karega aur uske andar
            ke knight segment URLs par frag error aayega — lekin default
            playback foran chalega. */
-        /* v6.197: hls.js AUTOSELECT tracks khud load karta hai — baqi 20
+        /* v6.198: hls.js AUTOSELECT tracks khud load karta hai — baqi 20
            audio renditions ki playlists ke andar knight segments (1027)
            fragLoadError dete hain is liye default playback bhi ruk jata
            hai. Master Blob se sirf English (DEFAULT) audio + Hindi/Urdu
@@ -3957,7 +3959,7 @@ async function probeVelvet(){
           }
         }
         await Promise.all(mJobs.map(function(job){
-          return spkFetchText(job.uri, 15000).then(function(mr){
+          return spkFetchText(VELP + encodeURIComponent(job.uri), 15000).then(function(mr){ if (!(mr.answered && mr.ok && String(mr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(job.uri, 15000); return mr; }).then(function(mr){
             if (mr.answered && mr.ok && String(mr.text || "").indexOf("#EXTM3U") >= 0) {
               var mt2 = String(mr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
               try {
@@ -3969,7 +3971,7 @@ async function probeVelvet(){
         }));
         playUrl = URL.createObjectURL(new Blob([ml.join("\n")], { type: "application/vnd.apple.mpegurl" }));
       }
-    } catch (e) { playUrl = VERP + encodeURIComponent(kurl); }
+    } catch (e) { playUrl = VELP + encodeURIComponent(kswap); }
     var stream = { url: playUrl, name: "Velvet", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
     return { ok: true, streams: [stream], raw: { velvet: true } };
   } catch (e) { return unreach; }
@@ -4006,7 +4008,7 @@ async function probeKnight(){
       for (var li2 = 0; li2 < res.length; li2++) { if (res[li2]) { ticketUrl = res[li2]; break; } }
     }
     if (!ticketUrl) {
-      /* v6.197: direct/moviebox-edge unavailable ho to media2 source
+      /* v6.198: direct/moviebox-edge unavailable ho to media2 source
          (Velvet wala rasta) try karo — Knight lane khaali na rahe. */
       var msrc = "https://media2.thugtv.st/api/stream/source/" + kpath;
       var msr = await spkFetchText(msrc, 20000);
@@ -4024,6 +4026,8 @@ async function probeKnight(){
     }
     if (!ticketUrl) return dead;
     var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
+    /* v6.198: naya public Vercel proxy2 pehla leg (media2 200 proven). */
+    var VELP = "https://nova-velvet-proxy2-mkdrivedata-2285.vercel.app/api/proxy?url=";
     function kText(u){
       return spkFetchText(u, 20000).then(function(r){
         if (r.answered && r.ok && String(r.text || "").indexOf("#EXTM3U") === 0) return r.text;
@@ -4032,11 +4036,11 @@ async function probeKnight(){
     }
     var mtext = null;
     var ktSwap = String(ticketUrl).replace("knight.thugtvrelay.icu", "media2.thugtv.st");
-    var klegs = [ktSwap, VERP + encodeURIComponent(ticketUrl), ticketUrl];
+    var klegs = [VELP + encodeURIComponent(ktSwap), ktSwap, VERP + encodeURIComponent(ticketUrl), ticketUrl];
     for (var ki = 0; ki < klegs.length && !mtext; ki++) mtext = await kText(klegs[ki]);
     if (!mtext) return unreach;
     var playUrl = VERP + encodeURIComponent(ticketUrl);
-    /* v6.197: Velvet wala hi Blob fix — sirf host-swap master kafi nahi
+    /* v6.198: Velvet wala hi Blob fix — sirf host-swap master kafi nahi
        tha (variant/audio andar knight segments 1027). Ab: har line
        knight->media2 swap, non-DEFAULT AUDIO lines hata do, subs sirf
        Hindi/Urdu, 720/480 variants Blob, English audio Blob. */
@@ -4063,7 +4067,7 @@ async function probeKnight(){
           }
         }
         await Promise.all(kvJobs.map(function(kIdx){
-          return spkFetchText(kl[kIdx], 15000).then(function(kvr){
+          return spkFetchText(VELP + encodeURIComponent(kl[kIdx]), 15000).then(function(kvr){ if (!(kvr.answered && kvr.ok && String(kvr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(kl[kIdx], 15000); return kvr; }).then(function(kvr){
             if (kvr.answered && kvr.ok && String(kvr.text || "").indexOf("#EXTM3U") >= 0) {
               var kvt = String(kvr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
               try { kl[kIdx] = URL.createObjectURL(new Blob([kvt], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
@@ -4075,7 +4079,8 @@ async function probeKnight(){
           if (kaLn.indexOf("TYPE=AUDIO") >= 0 && kaLn.indexOf("DEFAULT=YES") >= 0) {
             var kaUm = kaLn.match(/URI="([^"]+)"/);
             if (kaUm && kaUm[1]) {
-              var kaR = await spkFetchText(kaUm[1], 15000);
+              var kaR = await spkFetchText(VELP + encodeURIComponent(kaUm[1]), 15000);
+              if (!(kaR.answered && kaR.ok && String(kaR.text || "").indexOf("#EXTM3U") >= 0)) kaR = await spkFetchText(kaUm[1], 15000);
               if (kaR.answered && kaR.ok && String(kaR.text || "").indexOf("#EXTM3U") >= 0) {
                 var kaT = String(kaR.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
                 try { kl[ka] = kaLn.replace('URI="' + kaUm[1] + '"', 'URI="' + URL.createObjectURL(new Blob([kaT], { type: "application/vnd.apple.mpegurl" })) + '"'); } catch (e) {}
@@ -4085,7 +4090,7 @@ async function probeKnight(){
         }
         playUrl = URL.createObjectURL(new Blob([kl.join("\n")], { type: "application/vnd.apple.mpegurl" }));
       }
-    } catch (e) { playUrl = VERP + encodeURIComponent(ticketUrl); }
+    } catch (e) { playUrl = VELP + encodeURIComponent(ktSwap); }
     var stream = { url: playUrl, name: "Knight", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
     return { ok: true, streams: [stream], raw: { knight: true } };
   } catch (e) { return unreach; }
