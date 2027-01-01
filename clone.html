@@ -828,33 +828,41 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
 #vw.embed #pausedOv{display:none}
 
 /* ===== v6.202 CLONE UI (clone.html only — test.html untouched) =====
-   Launcher: Nova wala hi (no change).
-   Center play/pause + double-tap 10s: Vidrift style (bare big buttons, har orientation).
-   Bottom bar: VidBolt style (full-width seek, time, volume, fullscreen ek line).
-   Audio/Subs buttons par chhote labels (VidBolt style).
-   Settings + Episodes pages: Vidrift style rows/cards (sirf look, logic wohi). */
-#centerCtl{display:flex !important;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:35;align-items:center;gap:8vw;pointer-events:none}
-#centerCtl .cbtn{pointer-events:auto;width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;color:#fff}
-#centerCtl .cbtn svg{width:34px;height:34px}
-#centerCtl #btnPlayC{width:84px;height:84px;background:rgba(0,0,0,.55)}
-#centerCtl #btnPlayC svg{width:46px;height:46px}
-#botblock{background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.35) 55%,transparent);padding:26px 14px 10px}
+   Exact-match mix (user order 01:41 PKT):
+   - Launcher: Nova wala hi (is CSS mein launcher ko haath nahi).
+   - Center play/pause + double-tap 10s: Vidrift/VidBolt style — bare icons, KOI circle bg nahi, har orientation mein.
+   - Neeche seek bar + volume + fullscreen row: VidBolt style (patli seek bar, neeche time left, icons right).
+   - Caption (Subs) + Server (cloud) buttons aur un ke pages: VidBolt style (label wale pill buttons top-right).
+   - Episodes + Next Episode: Vidrift style (cards + next-ep button botbar mein bhi).
+   - Settings page: Vidrift style rows (sirf look, logic wohi Nova wali).
+   - Neeche left par Vidrift wali chhoti info line (title meta) — deskTitle ko compact bana kar. */
+#centerCtl{display:flex !important;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:35;align-items:center;gap:11vw;pointer-events:none}
+#centerCtl .cbtn{pointer-events:auto;width:56px;height:56px;border-radius:0;background:transparent !important;backdrop-filter:none;display:flex;align-items:center;justify-content:center;color:#fff;filter:drop-shadow(0 1px 4px rgba(0,0,0,.8))}
+#centerCtl .cbtn svg{width:38px;height:38px}
+#centerCtl #btnPlayC{width:64px;height:64px;background:transparent !important}
+#centerCtl #btnPlayC svg{width:52px;height:52px}
+#botblock{background:linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,.35) 55%,transparent);padding:30px 14px 8px}
 #seekRow{display:flex;align-items:center;gap:10px}
-#seekTrack{flex:1;height:22px}
-#seekBar{height:5px;border-radius:999px}
+#seekTrack{flex:1;height:18px}
+#seekBar{height:3px;border-radius:999px}
 #skPlay{background:#fff;border-radius:999px}
-#skThumb{width:15px;height:15px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.6)}
+#skThumb{width:13px;height:13px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.6)}
 #timesRow{display:none}
-#ctlRow{align-items:center;gap:4px}
+#ctlRow{align-items:center;gap:2px}
+#ctlRow .sp{display:block !important;flex:1}
 #volSlider{accent-color:#fff}
-.cbtn .vlab{display:none;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;margin-top:2px;white-space:nowrap}
+#btnNextEp{display:flex !important}
+.cbtn .vlab{display:none;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;margin-top:3px;white-space:nowrap}
 #btnAudio .vlab,#btnSubs .vlab{display:block}
-#btnAudio,#btnSubs{width:auto;min-width:52px;padding:4px 8px;border-radius:10px;background:rgba(255,255,255,.08);flex-direction:column}
-.popover{border-radius:14px;background:rgba(12,12,14,.92)}
-.srow{border-radius:10px}
-.epcard{border-radius:10px;overflow:hidden}
+#btnAudio,#btnSubs{width:auto;min-width:56px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.10);backdrop-filter:blur(8px);flex-direction:column}
+#btnCloudTop{width:auto;min-width:52px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.10);backdrop-filter:blur(8px);flex-direction:column}
+#btnCloudTop .vlab{display:block}
+.popover{border-radius:16px;background:rgba(12,12,14,.94)}
+.srow{border-radius:12px}
+.epcard{border-radius:12px;overflow:hidden}
 .epgrid{gap:10px}
-@media (min-width:768px){#centerCtl{gap:64px}#centerCtl .cbtn{width:76px;height:76px}#centerCtl #btnPlayC{width:100px;height:100px}}
+#ctlRow .onlyDesk{display:none !important}
+@media (min-width:768px){#centerCtl{gap:72px}#centerCtl .cbtn{width:64px;height:64px}#centerCtl #btnPlayC{width:76px;height:76px}}
 </style>
 <style>
 /* ===== launcher (loading screen, gA) ===== */
@@ -1241,7 +1249,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
     <div class="ttblock"><span class="wmLock">ArenaFlix</span><h1 id="watchTitle"></h1></div>
     <div class="sp"></div>
     <button class="cbtn hidden" id="btnEpsTop" aria-label="Episodes"><svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg><span class="tip">Episodes</span></button>
-    <button class="cbtn" id="btnCloudTop" aria-label="Servers"><svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg><span class="tip">Servers</span></button>
+    <button class="cbtn" id="btnCloudTop" aria-label="Servers"><svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg><span class="vlab" id="srvLab">Server</span><span class="tip">Servers</span></button>
   </div>
 
   <!-- center controls: phone portrait only -->
