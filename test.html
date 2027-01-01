@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.175 (Vidrift Polaris fix — Vercel Referer proxy pehla candidate, direct backup) -->
-<title>Nova Player — v6.175</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.176 (Polaris player-side playlist rewrite loader — relative/absolute URIs proxied) -->
+<title>Nova Player — v6.176</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.175"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.176"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -5069,6 +5069,73 @@ function makePidLoader(state){
   };
   return PidLoader;
 }
+/* v6.176: Vidrift Polaris player-side playlist rewrite. The Vercel edge
+   proxy is transparent (it only sets Referer), so the master/variant
+   playlists it returns still carry upstream-relative URIs (video/1080p/
+   index.m3u8) and absolute segment URLs (img.nexovia194.site/...). hls.js
+   resolves relatives against the proxy URL and loses the ?url= query,
+   and absolute segments go direct and 403 without the vidrift Referer.
+   This loader intercepts manifest/level/subtitle responses on the
+   Polaris proxy host only, resolves every URI against the decoded
+   upstream URL, and re-emits it as <proxy>?url=<encoded-absolute>, so
+   every playlist and segment fetch goes back through the Referer proxy.
+   All other lanes keep the plain PID loader unchanged. */
+var POLARIS_PROXY_HOST = "nova-polaris-proxy-mkdrivedata-2285.vercel.app";
+function isPolarisProxyUrl(url){
+  try { return new URL(url).hostname === POLARIS_PROXY_HOST; } catch(e){ return false; }
+}
+function rewritePolPlaylist(text, upstreamUrl, proxyBase){
+  var lines = String(text).split(/\r?\n/), out = [], i, ln, abs;
+  for (i = 0; i < lines.length; i++) {
+    ln = lines[i].trim();
+    if (!ln) { out.push(""); continue; }
+    if (ln.charAt(0) === "#") {
+      out.push(ln.replace(/URI="([^"]+)"/g, function(m, uri){
+        try { abs = new URL(uri, upstreamUrl).href; } catch(e){ return m; }
+        return 'URI="' + proxyBase + '?url=' + encodeURIComponent(abs) + '"';
+      }));
+    } else {
+      try { abs = new URL(ln, upstreamUrl).href; out.push(proxyBase + "?url=" + encodeURIComponent(abs)); }
+      catch(e){ out.push(ln); }
+    }
+  }
+  return out.join("\n");
+}
+function makePolLoader(state){
+  var Base = Hls.DefaultConfig.loader;
+  function PolLoader(config){ Base.call(this, config); }
+  PolLoader.prototype = Object.create(Base.prototype);
+  PolLoader.prototype.constructor = PolLoader;
+  PolLoader.prototype.load = function(context, config, callbacks){
+    var wrapped = {};
+    Object.keys(callbacks).forEach(function(k){ wrapped[k] = callbacks[k]; });
+    var orig = callbacks.onSuccess;
+    wrapped.onSuccess = function(response, stats, ctx, networkDetails){
+      try {
+        var t = (ctx && ctx.type) || context.type || "";
+        var isPl = (t === "manifest" || t === "level" || t === "subtitle");
+        if (isPl && response && typeof response.data === "string" && response.data.indexOf("#EXTM3U") >= 0) {
+          var pu = new URL((ctx && ctx.url) || context.url);
+          var upstream = pu.searchParams.get("url") || "";
+          if (upstream) response.data = rewritePolPlaylist(response.data, upstream, pu.origin + pu.pathname);
+        } else if (ctx && ctx.frag && response && response.data instanceof ArrayBuffer) {
+          var u8 = new Uint8Array(response.data);
+          if (u8.length > 0 && u8[0] === 0x47) {
+            var r = filterTs(u8, state);
+            state.lastFilter = r.info;
+            response.data = r.data.buffer.slice(r.data.byteOffset, r.data.byteOffset + r.data.byteLength);
+          }
+        }
+      } catch (e) { try { state.lastFilter = { error: String(e && e.message || e) }; } catch(_e){} }
+      orig(response, stats, ctx, networkDetails);
+    };
+    Base.prototype.load.call(this, context, config, wrapped);
+  };
+  return PolLoader;
+}
+function loaderForStream(url, state){
+  return isPolarisProxyUrl(url) ? makePolLoader(state) : makePidLoader(state);
+}
 /* Shared filter state: one per page, set from the picked stream on every
    native lane load (computeLangInfo) and from the Audio menu on a PID
    switch (selectAudio). Every native Hls instance (fresh + preload
@@ -5382,7 +5449,7 @@ function playPickedStream(st, pos, autoplay){
        (config default -1; honoured by startLoad on attach in
        1.5.13 and later), and applyResumeSeek below stays as the
        confirm/repair layer. Initial loads (pos 0) are unchanged. */
-    hls = new Hls(Object.assign({}, HLS_OPTS, st.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: makePidLoader(LANG_FILTER) }, (resumeTarget > 1) ? { startPosition: resumeTarget } : {})); /* v6.32: never render HLS subtitles natively (DEFAULT=YES rendition showed captions on Bolt); v6.116: relaxed fragment policy for slowFrag (ThugTV) streams only; v6.121: PID-filter loader (pass-through on non-muxed files) */
+    hls = new Hls(Object.assign({}, HLS_OPTS, st.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: loaderForStream(st.url, LANG_FILTER) }, (resumeTarget > 1) ? { startPosition: resumeTarget } : {})); /* v6.32: never render HLS subtitles natively (DEFAULT=YES rendition showed captions on Bolt); v6.116: relaxed fragment policy for slowFrag (ThugTV) streams only; v6.121: PID-filter loader (pass-through on non-muxed files) */
     hls.loadSource(st.url);
     hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, function(){
@@ -5474,7 +5541,7 @@ function preloadNative(srvId, streams){
   if ((pick.force || pick.format === "hls" || /\.m3u8/i.test(decUrl)) && typeof window.Hls === "undefined") return;
   preload = { srvId: srvId, key: pick.url, hls: null };
   if (window.Hls && Hls.isSupported() && (pick.force || pick.format === "hls" || /\.m3u8/i.test(decUrl))) {
-    var ph = new Hls(Object.assign({}, HLS_OPTS, pick.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: makePidLoader(LANG_FILTER) })); /* v6.121: PID-filter loader, same shared state as the adopted load; v6.153: slowFrag relaxation parity with playPickedStream (v6.116) — PID-filter loader kept */
+    var ph = new Hls(Object.assign({}, HLS_OPTS, pick.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: loaderForStream(pick.url, LANG_FILTER) })); /* v6.176: Polaris-aware loader (playlist rewrite on proxy host); v6.121: PID-filter loader, same shared state as the adopted load; v6.153: slowFrag relaxation parity with playPickedStream (v6.116) — PID-filter loader kept */
     preload.hls = ph;
     ph.loadSource(pick.url);
     ph.attachMedia(video);
