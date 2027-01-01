@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.189 (Prime FAST — ticket session-cache 120s, master direct+Vercel race, sirf 720p+480p variants Blob) -->
-<title>Nova Player — v6.189</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.190 (Velvet NAYA RASTA — media2 source se knight master Vercel/direct race + Blob; Knight lane add (moviebox-edge, is title par upstream unavailable) -->
+<title>Nova Player — v6.190</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.189"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.190"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -1746,6 +1746,7 @@ var SERVERS = [
   { id: "bolt",     name: "Bolt",     lane: "native", rw: "vidbolt", ds: "Native stream" },
   { id: "velvet",   name: "Velvet",   lane: "native", rw: "moviebox", ds: "Native stream" },
   { id: "castle",   name: "Prime",    lane: "native", rw: "castletv", ds: "Native stream" },
+  { id: "knight",   name: "Knight",   lane: "native", rw: "knight", ds: "Native stream" },
   { id: "rivestream", name: "Rivestream", lane: "native", rw: "rivestream", ds: "Native stream" },
   { id: "thugtv", name: "ThugTV", lane: "native", rw: "thugtvapi", ds: "Native stream" },
   { id: "poka", name: "Poka", lane: "native", rw: "poka", ds: "Native stream" },
@@ -3820,8 +3821,120 @@ function probeRWInner(srv, bust, onProgress){
   if (provider === "vidbolt") return probeBoltNetlify();
   if (provider === "ultrashow") return probeUltrashow();
   if (provider === "castletv") return probePrime().then(function(r){ if (r.ok) return r; return probeRWInnerCastle(srv, bust, onProgress); });
+  if (provider === "moviebox") return probeVelvet().then(function(r){ if (r.ok) return r; return probeRWInnerCastle(srv, bust, onProgress); });
+  if (provider === "knight") return probeKnight();
   if (provider && provider.indexOf("vidrift:") === 0) return probeVidrift(provider.substring(8));
   return probeRWInnerCastle(srv, bust, onProgress);
+}
+/* v6.190 VELVET NAYA RASTA (proven 2027-01-01): purana moviebox-api worker
+   khaali hai. Asal rasta media2 source endpoint hai:
+   GET https://media2.thugtv.st/api/stream/source/movie/{tmdb} (tv:
+   .../source/tv/{tmdb}/{s}/{e}) -> 200 ready, source.url knight HLS.
+   Knight master direct CORS fail hai, Vercel proxy se aata hai (jab knight
+   rate-limit mein na ho — error 1027 temporary daily limit hai). Master
+   milte hi Blob bana do taake playback ko knight master par dobara na
+   jana pare; variants relative hon to absolutize karke Blob, na hon to
+   master text jaisa hai waisa hi Blob (segments knight se direct). */
+async function probeVelvet(){
+  var dead = { ok: false, streams: [], unreachable: false };
+  var unreach = { ok: false, streams: [], unreachable: true };
+  try {
+    var kind = MEDIA_TYPE === "tv" ? "tv" : "movie";
+    var spath = kind === "tv" ? ("tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE) : ("movie/" + MEDIA_TMDB);
+    var srcUrl = "https://media2.thugtv.st/api/stream/source/" + spath;
+    var sr = await spkFetchText(srcUrl, 20000);
+    if (!sr.answered) return unreach;
+    if (!sr.ok) return dead;
+    var sj = null;
+    try { sj = JSON.parse(sr.text); } catch (e) { sj = null; }
+    if (!sj || sj.status !== "ready" || !sj.source || !sj.source.url) return dead;
+    var kurl = sj.source.url;
+    var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
+    function vText(u){
+      return spkFetchText(u, 20000).then(function(r){
+        if (r.answered && r.ok && String(r.text || "").indexOf("#EXTM3U") === 0) return r.text;
+        return null;
+      });
+    }
+    function vRace(urls){
+      return new Promise(function(resolve){
+        var done = false, left = urls.length;
+        urls.forEach(function(u){
+          vText(u).then(function(txt){
+            if (!done && txt) { done = true; resolve(txt); }
+            else if (!done) { left--; if (left <= 0) resolve(null); }
+          });
+        });
+        setTimeout(function(){ if (!done) { done = true; resolve(null); } }, 21000);
+      });
+    }
+    var mtext = await vRace([VERP + encodeURIComponent(kurl), kurl]);
+    if (!mtext) return unreach;
+    var playUrl = kurl;
+    try {
+      if (window.Blob && window.URL && URL.createObjectURL) {
+        var ml = String(mtext).split("\n");
+        for (var vi = 0; vi < ml.length; vi++) {
+          var ln = (ml[vi] || "").trim();
+          if (ln && ln.charAt(0) !== "#" && !/^https?:\/\//i.test(ln)) {
+            try { ml[vi] = new URL(ln, kurl).toString(); } catch (e) {}
+          }
+        }
+        playUrl = URL.createObjectURL(new Blob([ml.join("\n")], { type: "application/vnd.apple.mpegurl" }));
+      }
+    } catch (e) { playUrl = kurl; }
+    var stream = { url: playUrl, name: "Velvet", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
+    return { ok: true, streams: [stream], raw: { velvet: true } };
+  } catch (e) { return unreach; }
+}
+/* v6.190 KNIGHT LANE: ThugTV ka direct-moviebox-edge ("Knight") server.
+   Is title (969681) par upstream "No exact web-player title match" deta
+   hai, lekin lane code sahi endpoint par hai — jahan Knight hoga wahan
+   chalega. Jina se resolve, knight master Vercel/direct race, Blob. */
+async function probeKnight(){
+  var dead = { ok: false, streams: [], unreachable: false };
+  var unreach = { ok: false, streams: [], unreachable: true };
+  try {
+    var kind = MEDIA_TYPE === "tv" ? "tv" : "movie";
+    var kpath = kind === "tv" ? ("tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE) : ("movie/" + MEDIA_TMDB);
+    var target = "https://thugtv.cc/api/v-dsbetnwz/stream/direct/moviebox-edge/" + kpath;
+    var legs = [
+      "https://r.jina.ai/" + target,
+      "https://r.jina.ai/https://thugtv.st/api/v-dsbetnwz/stream/direct/moviebox-edge/" + kpath
+    ];
+    var ticketUrl = null;
+    for (var round = 0; round < 2 && !ticketUrl; round++) {
+      var res = await Promise.all(legs.map(function(u){
+        return spkFetchText(u, 20000).then(function(r){
+          if (!r.answered) return null;
+          var t = String(r.text || "");
+          var a = t.indexOf("{"), b = t.lastIndexOf("}");
+          if (a < 0 || b <= a) return null;
+          var j = null;
+          try { j = JSON.parse(t.slice(a, b + 1)); } catch (e) { j = null; }
+          if (j && j.status === "ready" && j.source && j.source.url) return j.source.url;
+          return null;
+        });
+      }));
+      for (var li2 = 0; li2 < res.length; li2++) { if (res[li2]) { ticketUrl = res[li2]; break; } }
+    }
+    if (!ticketUrl) return dead;
+    var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
+    function kText(u){
+      return spkFetchText(u, 20000).then(function(r){
+        if (r.answered && r.ok && String(r.text || "").indexOf("#EXTM3U") === 0) return r.text;
+        return null;
+      });
+    }
+    var mtext = null;
+    var klegs = [VERP + encodeURIComponent(ticketUrl), ticketUrl];
+    for (var ki = 0; ki < klegs.length && !mtext; ki++) mtext = await kText(klegs[ki]);
+    if (!mtext) return unreach;
+    var playUrl = ticketUrl;
+    try { if (window.Blob && window.URL && URL.createObjectURL) playUrl = URL.createObjectURL(new Blob([mtext], { type: "application/vnd.apple.mpegurl" })); } catch (e) { playUrl = ticketUrl; }
+    var stream = { url: playUrl, name: "Knight", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
+    return { ok: true, streams: [stream], raw: { knight: true } };
+  } catch (e) { return unreach; }
 }
 function probeRWInnerCastle(srv, bust, onProgress){
   var provider = srv.rw;
