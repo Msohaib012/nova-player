@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.163 (Ultrashow native section fix) -->
-<title>Nova Player — v6.163</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.164 (Ultrashow probe via proxy fix) -->
+<title>Nova Player — v6.164</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -3053,10 +3053,16 @@ async function probeVidrift(provider){
    zaroorat nahi. Verify: master fetch karke #EXTM3U check. */
 function probeUltrashow(){
   var page = "https://p.ultrashow.club/?tmdb_id=" + MEDIA_TMDB + (MEDIA_TYPE === "tv" ? "&type=series&s=" + MEDIA_SEASON + "&e=" + MEDIA_EPISODE : "") + "&pub=bfalgchpm5e3";
-  return fetch(page).then(function(r){
-    if (!r.ok) throw new Error("http " + r.status);
+  /* p.ultrashow.club CORS header nahi deta — browser direct fetch block
+     hota hai (2027-01-01 phone verdict). Is liye page apne proxy worker
+     (WORKER = thugtv-proxy /?url=) se mangwate hain; worker CORS deta
+     hai aur page ka HTML waisa hi milta hai. Direct HLS (media host,
+     CORS *) Nova ke native player mein seedha chalta hai. */
+  var pageFetch = fetch(WORKER + encodeURIComponent(page)).then(function(r){
+    if (!r.ok) throw new Error("proxy http " + r.status);
     return r.text();
-  }).then(function(html){
+  }).catch(function(){ return fetch(page).then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.text(); }); });
+  return pageFetch.then(function(html){
     var txt = html;
     try { txt = html.replace(/\\u0026/g, "&").replace(/\\u003d/g, "="); } catch (e) {}
     var m = txt.match(/https:\/\/media\.ultrashow\.club\/[^"'\s\\]+master\.m3u8\?[^"'\s\\]+/);
