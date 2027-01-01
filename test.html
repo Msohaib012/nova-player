@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.162 (Ultrashow native HLS lane) -->
-<title>Nova Player — v6.162</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.163 (Ultrashow native section fix) -->
+<title>Nova Player — v6.163</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1759,6 +1759,10 @@ var SERVERS = [
   { id: "vpolaris", name: "Vidrift Polaris", lane: "native", rw: "vidrift:polaris", ds: "Native stream" },
   { id: "vorion", name: "Vidrift Orion", lane: "native", rw: "vidrift:orion", ds: "Native stream" },
   { id: "vhindi", name: "Vidrift Hindi", lane: "native", rw: "vidrift:iarch", ds: "Native stream" },
+  /* Ultrashow native HLS (2027-01-01, sirf test player): TheOGPirateBot ka
+     Server 1. probeUltrashow() embed page se signed HLS nikaal kar Nova
+     ke native player mein chalata hai — embed iframe nahi. */
+  { id: "ultrashow", name: "Ultrashow", lane: "native", rw: "ultrashow", ds: "Native stream" },
   { id: "hindi",    name: "Vega", lane: "embed", ds: "Embed player" },
   { id: "cinesrc",  name: "Apex", lane: "embed", ds: "Alternative" },
   { id: "vidcore",  name: "Onyx", lane: "embed", ds: "Alternative" },
@@ -1774,12 +1778,7 @@ var SERVERS = [
      VidBolt ki asal site ka embed tareeqa: movie /movie/{tmdb_id},
      tv /tv/{tmdb_id}/{season}/{episode} — homepage docs se confirm. Ye naya
      embed lane usi raste se chalega; purana native Bolt lane apni jagah rahega. */
-  { id: "boltemb",  name: "Bolt Embed", lane: "embed", ds: "Alternative" },
-  /* Ultrashow embed (2027-01-01, sirf test player): TheOGPirateBot ka
-     Server 1 (Multi Language High Bitrate). Contract: movie
-     /?tmdb_id={id}&pub=bfalgchpm5e3, tv /?tmdb_id={id}&type=series&s={season}&e={episode}&pub=bfalgchpm5e3
-     — site ke Player chunk + server table (dmca) se confirm. */
-  { id: "ultrashow", name: "Ultrashow", lane: "native", rw: "ultrashow", ds: "Native stream" }
+  { id: "boltemb",  name: "Bolt Embed", lane: "embed", ds: "Alternative" }
 ];
 var CASTLE_API = "https://castle-api.mrbetadecodes.workers.dev";
 var VELVET_API = "https://moviebox-api.mkdrivedata.workers.dev";
