@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.200 (Velvet/Knight FAST + ALL LANGUAGES — Blob preload khatam, seedha proxy2 master + pLoader playlist rewrite, 21 audio + 41 subs sab load) -->
-<title>Nova Player — v6.200</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
+<title>Nova Player — v6.201</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.200"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.201"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2588,7 +2588,11 @@ async function spkFetchMeta(kind, id, season){
    tables. */
 var POKA_API = "https://vidrock.net/api";
 var POKA_LANGMAP = {english:"en",hindi:"hi",tamil:"ta",telugu:"te",kannada:"kn",malayalam:"ml",bengali:"bn",marathi:"mr",punjabi:"pa",gujarati:"gu",urdu:"ur",spanish:"es",french:"fr",german:"de",italian:"it",portuguese:"pt",russian:"ru",arabic:"ar",turkish:"tr",japanese:"ja",korean:"ko",chinese:"zh"};
-var POKA_HOST_RE = /(?:^|\.)(?:hscow\.com|fcxmb\.com)$/i;
+/* v6.201: Vidrock ab vedge.cursed.st deta hai (sandbox+cURL proven:
+   decrypt OK, master 200, variant EXTINF sum 145.0min = runtime match,
+   segments .jpg naam ke lekin asal TS bytes, CORS *). Purani allowlist
+   (hscow/fcxmb) is liye Poka hamesha dead tha. */
+var POKA_HOST_RE = /(?:^|\.)(?:hscow\.com|fcxmb\.com|cursed\.st)$/i;
 var POKA_BW = {2160:12000000, 1080:5000000, 720:2500000, 480:1200000, 360:700000, 0:2000000};
 var POKA_RES = {2160:3840, 1080:1920, 720:1280, 480:854, 360:640};
 var POKA_KEEP_LANGS = {en:1, hi:1, ta:1, te:1, kn:1, ml:1, bn:1, mr:1};
@@ -2665,18 +2669,55 @@ async function probePoka(){
       minutes = Number(meta.runtime || 0) || 0;
       origLang = String(meta.original_language || "en").toLowerCase();
     }
+    /* v6.201 POKA FIX: decrypted URL ab MASTER playlist hai (relative
+       variant paths, koi EXTINF nahi) — purana code master par hi
+       duration check karke reject kar deta tha. Ab: master kholo, har
+       variant line ko absolute karo, har variant par EXTINF duration
+       check karo (runtime match), phir Blob master mein saare variants
+       absolute URLs ke saath. Variant ke andar ke segments .jpg naam
+       ke hain lekin asal TS bytes hain (curl proven 0x47 sync) — naam
+       par mat jao, hls.js bytes dekhta hai. Agar URL seedha variant
+       nikle (EXTINF maujood) to purana single-variant rasta bhi chalta
+       hai. */
+    function pokaDurOk(dur){
+      var floor = minutes ? Math.min(600, 60 * minutes * 0.6) : 60;
+      if (dur < floor) return false;
+      if (meta && minutes > 0 && Math.abs(dur / 60 - minutes) > Math.max(6, 0.2 * minutes)) return false;
+      return true;
+    }
+    function pokaAbs(uri, base){ try { return new URL(uri, base).toString(); } catch (e) { return uri; } }
     var kept = [];
     var results = await Promise.all(decoded.map(function(c){
       return spkFetchText(c.url, 10000).then(function(r){
         if (!r.answered || !r.ok) return null;
-        var dur = pokaPlaylistDuration(r.text);
-        var floor = minutes ? Math.min(600, 60 * minutes * 0.6) : 60;
-        if (dur < floor) return null;
-        if (meta) {
-          if (origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
-          if (minutes > 0 && Math.abs(dur / 60 - minutes) > Math.max(6, 0.2 * minutes)) return null;
+        var txt = String(r.text || "");
+        if (txt.indexOf("#EXTM3U") !== 0) return null;
+        var directDur = pokaPlaylistDuration(txt);
+        if (directDur > 0) {
+          if (!pokaDurOk(directDur)) return null;
+          if (meta && origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
+          return { c: c, dur: directDur, variants: [{ url: c.url, inf: "" }] };
         }
-        return { c: c, dur: dur };
+        var mlines = txt.split("\n"), vlist = [];
+        for (var mi = 0; mi < mlines.length; mi++) {
+          if (mlines[mi].indexOf("#EXT-X-STREAM-INF") === 0) {
+            var vu = (mlines[mi + 1] || "").trim();
+            if (vu) vlist.push({ url: pokaAbs(vu, c.url), inf: mlines[mi] });
+          }
+        }
+        if (!vlist.length) return null;
+        return Promise.all(vlist.map(function(v){
+          return spkFetchText(v.url, 10000).then(function(vr){
+            if (!vr.answered || !vr.ok) return null;
+            var d2 = pokaPlaylistDuration(vr.text);
+            return pokaDurOk(d2) ? v : null;
+          }).catch(function(){ return null; });
+        })).then(function(voks){
+          var good = voks.filter(function(x){ return !!x; });
+          if (!good.length) return null;
+          if (meta && origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
+          return { c: c, dur: directDur, variants: good };
+        });
       }).catch(function(){ return null; });
     }));
     results.forEach(function(x){ if (x) kept.push(x); });
@@ -2684,18 +2725,26 @@ async function probePoka(){
     var langs = [];
     kept.forEach(function(x){ if (langs.indexOf(x.c.lang) < 0) langs.push(x.c.lang); });
     var list = langs.map(function(lang){
-      var variants = kept.filter(function(x){ return x.c.lang === lang; })
-        .map(function(x){ return x.c; })
-        .sort(function(a, b){ return b.height - a.height; });
+      var group = kept.filter(function(x){ return x.c.lang === lang; });
       var lines = ["#EXTM3U", "#EXT-X-VERSION:3"];
-      variants.forEach(function(v){
-        var resPart = v.height ? ",RESOLUTION=" + POKA_RES[v.height] + "x" + v.height : "";
-        lines.push("#EXT-X-STREAM-INF:BANDWIDTH=" + (POKA_BW[v.height] || POKA_BW[0]) + resPart);
-        lines.push(v.url);
+      var maxH = 0;
+      group.forEach(function(x){
+        x.variants.forEach(function(v){
+          var inf = v.inf || "";
+          var rm = /RESOLUTION=\d+x(\d+)/.exec(inf);
+          var hh = rm ? parseInt(rm[1], 10) : (x.c.height || 0);
+          if (hh > maxH) maxH = hh;
+          if (inf) {
+            lines.push(inf.replace(/,AUDIO="[^"]*"/g, "").replace(/,SUBTITLES="[^"]*"/g, ""));
+          } else {
+            var resPart = hh ? ",RESOLUTION=" + (POKA_RES[hh] || 1280) + "x" + hh : "";
+            lines.push("#EXT-X-STREAM-INF:BANDWIDTH=" + (POKA_BW[hh] || POKA_BW[0]) + resPart);
+          }
+          lines.push(v.url);
+        });
       });
       var blob = new Blob([lines.join("\n") + "\n"], { type: "application/vnd.apple.mpegurl" });
-      var maxH = Math.max.apply(null, variants.map(function(v){ return v.height; }));
-      return { url: URL.createObjectURL(blob), name: "[" + variants[0].label + "]", quality: maxH ? maxH + "p" : "", format: "hls", subtitles: [], slowFrag: true };
+      return { url: URL.createObjectURL(blob), name: "[" + group[0].c.label + "]", quality: maxH ? maxH + "p" : "", format: "hls", subtitles: [], slowFrag: true };
     });
     return verifyStreamList(list, 3000).then(function(v){
       if (v.verified) return { ok: true, streams: list, raw: { poka: true, langs: langs } };
