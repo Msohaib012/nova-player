@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.199 (Velvet/Knight PHONE FIX — Blob ke andar segment/MAP URLs bhi naye Vercel proxy2 par rewrite, media2 direct phone par band hai) -->
-<title>Nova Player — v6.199</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.200 (Velvet/Knight FAST + ALL LANGUAGES — Blob preload khatam, seedha proxy2 master + pLoader playlist rewrite, 21 audio + 41 subs sab load) -->
+<title>Nova Player — v6.200</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.199"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.200"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3885,124 +3885,20 @@ async function probeVelvet(){
       });
     }
     var kswap = kurl.replace("knight.thugtvrelay.icu", "media2.thugtv.st");
-    var mtext = await vRace([VELP + encodeURIComponent(kswap), kswap, VERP + encodeURIComponent(kurl), kurl]);
-    if (!mtext) return unreach;
-    var playUrl = VERP + encodeURIComponent(kurl);
-    try {
-      if (window.Blob && window.URL && URL.createObjectURL) {
-        var ml = String(mtext).split("\n");
-        for (var vi = 0; vi < ml.length; vi++) {
-          var ln = (ml[vi] || "").trim();
-          if (ln && ln.charAt(0) !== "#" && !/^https?:\/\//i.test(ln)) {
-            try { ml[vi] = new URL(ln, kswap).toString(); } catch (e) {}
-          } else if (ln) {
-            ml[vi] = ln.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
-          }
-        }
-        /* v6.198: har variant playlist bhi media2 mirror se Blob (Prime style)
-           taake phone par variant timeout na ho; segment/MAP URLs bhi
-           knight->media2 swap. Variant fetch fail ho to master wali line
-           media2 URL par hi rehti hai. */
-        var vJobs = [];
-        for (var vj = 0; vj < ml.length; vj++) {
-          var vl = (ml[vj] || "").trim();
-          if (vl && vl.charAt(0) !== "#" && /^https?:\/\//i.test(vl)) {
-            /* v6.198 FAST: sirf 720p/480p variants Blob — 4K/1080p variant
-               playlists badi aur slow hoti hain, woh master mein media2
-               URL par hi rehte hain (hls.js aksar 720p chunta hai). */
-            var prevInf = "";
-            for (var pk = vj - 1; pk >= 0 && pk >= vj - 3; pk--) { if ((ml[pk] || "").indexOf("STREAM-INF") >= 0) { prevInf = ml[pk]; break; } }
-            var rm = prevInf.match(/RESOLUTION=\d+x(\d+)/);
-            var rh = rm ? parseInt(rm[1], 10) : 0;
-            if (!rh || rh <= 720) vJobs.push(vj);
-          }
-        }
-        /* v6.199 PHONE FIX: variant Blob ke andar MAP/segment URLs abhi
-           media2 direct thay — phone par media2 direct band hai (diag
-           proven) is liye playback ruk jata tha. Ab har segment/MAP URL
-           bhi naye Vercel proxy2 par rewrite hota hai; master Blob mein
-           bachi 1080p/2160p lines bhi proxy2 par jati hain. */
-        function vSegRewrite(vt, baseUrl){
-          var out = [];
-          var vls = String(vt).split("knight.thugtvrelay.icu").join("media2.thugtv.st").split("\n");
-          for (var si = 0; si < vls.length; si++) {
-            var sl = vls[si];
-            var str = (sl || "").trim();
-            if (str && str.charAt(0) !== "#") {
-              var abs = str;
-              if (!/^https?:\/\//i.test(abs)) { try { abs = new URL(abs, baseUrl).toString(); } catch (e) {} }
-              out.push(VELP + encodeURIComponent(abs));
-            } else if (str.indexOf("#EXT-X-MAP") >= 0 && str.indexOf('URI="') >= 0) {
-              out.push(sl.replace(/URI="([^"]+)"/, function(m0, mu){
-                var mabs = mu;
-                if (!/^https?:\/\//i.test(mabs)) { try { mabs = new URL(mabs, baseUrl).toString(); } catch (e) {} }
-                return 'URI="' + VELP + encodeURIComponent(mabs) + '"';
-              }));
-            } else { out.push(sl); }
-          }
-          return out.join("\n");
-        }
-        await Promise.all(vJobs.map(function(vIdx){
-          var vBase = ml[vIdx];
-          return spkFetchText(VELP + encodeURIComponent(vBase), 15000).then(function(vr){ if (!(vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(vBase, 15000); return vr; }).then(function(vr){
-            if (vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0) {
-              var vt = vSegRewrite(vr.text, vBase);
-              try { ml[vIdx] = URL.createObjectURL(new Blob([vt], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
-            }
-          }).catch(function(){});
-        }));
-        for (var vi2 = 0; vi2 < ml.length; vi2++) {
-          var vln2 = (ml[vi2] || "").trim();
-          if (vln2 && vln2.charAt(0) !== "#" && /^https?:\/\//i.test(vln2)) ml[vi2] = VELP + encodeURIComponent(vln2);
-        }
-        /* v6.198: EXT-X-MEDIA (audio/subtitle) playlists bhi Blob — in ke
-           andar segment URLs knight host par hotay hain (1027), master
-           swap se nahi badalte. Har URI="..." ko fetch karke andar bhi
-           knight->media2 swap karke Blob bana do. */
-        /* v6.198 FAST: sirf DEFAULT=YES audio Blob (English) — 62 playlists
-           Blob karna 23s leta tha. Baqi audio/subtitle URIs media2 URL par
-           hi rehte hain (master swap se); user jab doosri language chune
-           ga to hls.js usi media2 playlist se load karega aur uske andar
-           ke knight segment URLs par frag error aayega — lekin default
-           playback foran chalega. */
-        /* v6.198: hls.js AUTOSELECT tracks khud load karta hai — baqi 20
-           audio renditions ki playlists ke andar knight segments (1027)
-           fragLoadError dete hain is liye default playback bhi ruk jata
-           hai. Master Blob se sirf English (DEFAULT) audio + Hindi/Urdu
-           subs rakho, baqi AUDIO lines hata do. Baqi languages chahiye
-           hon to unki playlist bhi Blob karni paregi (slow) — is liye
-           abhi sirf default rakha hai taake FAST chale. */
-        var keepMedia = [];
-        for (var km = 0; km < ml.length; km++) {
-          var kLine = ml[km] || "";
-          if (kLine.indexOf("TYPE=AUDIO") >= 0 && kLine.indexOf("DEFAULT=YES") < 0) continue;
-          if (kLine.indexOf("TYPE=SUBTITLES") >= 0 && !/NAME="(Hindi|Urdu)"/.test(kLine)) continue;
-          keepMedia.push(kLine);
-        }
-        ml = keepMedia;
-        var mJobs = [];
-        for (var mj = 0; mj < ml.length; mj++) {
-          var mLine = ml[mj] || "";
-          if (mLine.indexOf("EXT-X-MEDIA") >= 0 && mLine.indexOf("DEFAULT=YES") >= 0) {
-            var um = mLine.match(/URI="([^"]+)"/);
-            if (um && um[1]) mJobs.push({ idx: mj, uri: um[1] });
-          }
-        }
-        await Promise.all(mJobs.map(function(job){
-          return spkFetchText(VELP + encodeURIComponent(job.uri), 15000).then(function(mr){ if (!(mr.answered && mr.ok && String(mr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(job.uri, 15000); return mr; }).then(function(mr){
-            if (mr.answered && mr.ok && String(mr.text || "").indexOf("#EXTM3U") >= 0) {
-              /* v6.199: audio Blob ke andar bhi segment/MAP URLs proxy2 par. */
-              var mt2 = vSegRewrite(mr.text, job.uri);
-              try {
-                var bUrl = URL.createObjectURL(new Blob([mt2], { type: "application/vnd.apple.mpegurl" }));
-                ml[job.idx] = ml[job.idx].replace('URI="' + job.uri + '"', 'URI="' + bUrl + '"');
-              } catch (e) {}
-            }
-          }).catch(function(){});
-        }));
-        playUrl = URL.createObjectURL(new Blob([ml.join("\n")], { type: "application/vnd.apple.mpegurl" }));
-      }
-    } catch (e) { playUrl = VELP + encodeURIComponent(kswap); }
+    /* v6.200 FAST + ALL LANGUAGES: Blob preload khatam (tap 15-18s leta
+       tha). Master seedha naye Vercel proxy2 par jata hai; pLoader
+       (makeVelLoader) har playlist ke andar ke variant/audio/subtitle/
+       segment/MAP URLs on-demand proxy2 par rewrite karta hai - is liye
+       21 audio + 41 subs renditions sab master mein rehti hain aur
+       Audio menu mein aati hain. Pehla leg VELP+kswap proven fast hai;
+       baqi legs sirf backup. */
+    var playUrl = null;
+    var vlegs = [VELP + encodeURIComponent(kswap), kswap, VERP + encodeURIComponent(kurl), kurl];
+    for (var vi3 = 0; vi3 < vlegs.length && !playUrl; vi3++) {
+      var vt3 = await vText(vlegs[vi3]);
+      if (vt3) playUrl = vlegs[vi3];
+    }
+    if (!playUrl) return unreach;
     var stream = { url: playUrl, name: "Velvet", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
     return { ok: true, streams: [stream], raw: { velvet: true } };
   } catch (e) { return unreach; }
@@ -4065,92 +3961,17 @@ async function probeKnight(){
         return null;
       });
     }
-    var mtext = null;
+    /* v6.200 FAST + ALL LANGUAGES (Knight): Velvet wala hi seedha
+       proxy2 master + makeVelLoader rewrite - Blob preload khatam,
+       saari 21 audio + 41 subs renditions master mein rehti hain. */
     var ktSwap = String(ticketUrl).replace("knight.thugtvrelay.icu", "media2.thugtv.st");
-    var klegs = [VELP + encodeURIComponent(ktSwap), ktSwap, VERP + encodeURIComponent(ticketUrl), ticketUrl];
-    for (var ki = 0; ki < klegs.length && !mtext; ki++) mtext = await kText(klegs[ki]);
-    if (!mtext) return unreach;
-    var playUrl = VERP + encodeURIComponent(ticketUrl);
-    /* v6.198: Velvet wala hi Blob fix — sirf host-swap master kafi nahi
-       tha (variant/audio andar knight segments 1027). Ab: har line
-       knight->media2 swap, non-DEFAULT AUDIO lines hata do, subs sirf
-       Hindi/Urdu, 720/480 variants Blob, English audio Blob. */
-    try {
-      if (window.Blob && window.URL && URL.createObjectURL) {
-        var kl = String(mtext).split("knight.thugtvrelay.icu").join("media2.thugtv.st").split("\n");
-        var kKeep = [];
-        for (var kk = 0; kk < kl.length; kk++) {
-          var kLn = kl[kk] || "";
-          if (kLn.indexOf("TYPE=AUDIO") >= 0 && kLn.indexOf("DEFAULT=YES") < 0) continue;
-          if (kLn.indexOf("TYPE=SUBTITLES") >= 0 && !/NAME="(Hindi|Urdu)"/.test(kLn)) continue;
-          kKeep.push(kLn);
-        }
-        kl = kKeep;
-        var kvJobs = [];
-        for (var kv = 0; kv < kl.length; kv++) {
-          var kvLn = (kl[kv] || "").trim();
-          if (kvLn && kvLn.charAt(0) !== "#" && /^https?:\/\//i.test(kvLn)) {
-            var kPrev = "";
-            for (var kp = kv - 1; kp >= 0 && kp >= kv - 3; kp--) { if ((kl[kp] || "").indexOf("STREAM-INF") >= 0) { kPrev = kl[kp]; break; } }
-            var kRm = kPrev.match(/RESOLUTION=\d+x(\d+)/);
-            var kRh = kRm ? parseInt(kRm[1], 10) : 0;
-            if (!kRh || kRh <= 720) kvJobs.push(kv);
-          }
-        }
-        /* v6.199 PHONE FIX (Knight): variant Blob ke andar MAP/segment
-           URLs bhi naye Vercel proxy2 par rewrite — media2 direct phone
-           par band hai. Bachi hui 1080p/2160p lines bhi proxy2 par. */
-        function kSegRewrite(kvt, kBase){
-          var out = [];
-          var kls = String(kvt).split("knight.thugtvrelay.icu").join("media2.thugtv.st").split("\n");
-          for (var si = 0; si < kls.length; si++) {
-            var sl = kls[si];
-            var str = (sl || "").trim();
-            if (str && str.charAt(0) !== "#") {
-              var abs = str;
-              if (!/^https?:\/\//i.test(abs)) { try { abs = new URL(abs, kBase).toString(); } catch (e) {} }
-              out.push(VELP + encodeURIComponent(abs));
-            } else if (str.indexOf("#EXT-X-MAP") >= 0 && str.indexOf('URI="') >= 0) {
-              out.push(sl.replace(/URI="([^"]+)"/, function(m0, mu){
-                var mabs = mu;
-                if (!/^https?:\/\//i.test(mabs)) { try { mabs = new URL(mabs, kBase).toString(); } catch (e) {} }
-                return 'URI="' + VELP + encodeURIComponent(mabs) + '"';
-              }));
-            } else { out.push(sl); }
-          }
-          return out.join("\n");
-        }
-        await Promise.all(kvJobs.map(function(kIdx){
-          var kBase = kl[kIdx];
-          return spkFetchText(VELP + encodeURIComponent(kBase), 15000).then(function(kvr){ if (!(kvr.answered && kvr.ok && String(kvr.text || "").indexOf("#EXTM3U") >= 0)) return spkFetchText(kBase, 15000); return kvr; }).then(function(kvr){
-            if (kvr.answered && kvr.ok && String(kvr.text || "").indexOf("#EXTM3U") >= 0) {
-              var kvt = kSegRewrite(kvr.text, kBase);
-              try { kl[kIdx] = URL.createObjectURL(new Blob([kvt], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
-            }
-          }).catch(function(){});
-        }));
-        for (var ki2 = 0; ki2 < kl.length; ki2++) {
-          var kln2 = (kl[ki2] || "").trim();
-          if (kln2 && kln2.charAt(0) !== "#" && /^https?:\/\//i.test(kln2)) kl[ki2] = VELP + encodeURIComponent(kln2);
-        }
-        for (var ka = 0; ka < kl.length; ka++) {
-          var kaLn = kl[ka] || "";
-          if (kaLn.indexOf("TYPE=AUDIO") >= 0 && kaLn.indexOf("DEFAULT=YES") >= 0) {
-            var kaUm = kaLn.match(/URI="([^"]+)"/);
-            if (kaUm && kaUm[1]) {
-              var kaR = await spkFetchText(VELP + encodeURIComponent(kaUm[1]), 15000);
-              if (!(kaR.answered && kaR.ok && String(kaR.text || "").indexOf("#EXTM3U") >= 0)) kaR = await spkFetchText(kaUm[1], 15000);
-              if (kaR.answered && kaR.ok && String(kaR.text || "").indexOf("#EXTM3U") >= 0) {
-                /* v6.199: audio Blob ke andar bhi segment/MAP URLs proxy2 par. */
-                var kaT = kSegRewrite(kaR.text, kaUm[1]);
-                try { kl[ka] = kaLn.replace('URI="' + kaUm[1] + '"', 'URI="' + URL.createObjectURL(new Blob([kaT], { type: "application/vnd.apple.mpegurl" })) + '"'); } catch (e) {}
-              }
-            }
-          }
-        }
-        playUrl = URL.createObjectURL(new Blob([kl.join("\n")], { type: "application/vnd.apple.mpegurl" }));
-      }
-    } catch (e) { playUrl = VELP + encodeURIComponent(ktSwap); }
+    var klegs = [VELP + encodeURIComponent(ktSwap), VELP + encodeURIComponent(ticketUrl), ktSwap, VERP + encodeURIComponent(ticketUrl), ticketUrl];
+    var playUrl = null;
+    for (var ki = 0; ki < klegs.length && !playUrl; ki++) {
+      var kt3 = await kText(klegs[ki]);
+      if (kt3) playUrl = klegs[ki];
+    }
+    if (!playUrl) return unreach;
     var stream = { url: playUrl, name: "Knight", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
     return { ok: true, streams: [stream], raw: { knight: true } };
   } catch (e) { return unreach; }
@@ -5804,6 +5625,64 @@ var POLARIS_PROXY_HOST = "nova-polaris-proxy-mkdrivedata-2285.vercel.app";
 function isPolarisProxyUrl(url){
   try { return new URL(url).hostname === POLARIS_PROXY_HOST; } catch(e){ return false; }
 }
+/* v6.200: Velvet/Knight playlist loader (Polaris wala hi pattern). Naya
+   Vercel proxy2 transparent hai — master/variant/audio/subtitle
+   playlists ke andar ke URLs upstream (media2/knight) ke hi rehte hain.
+   Ye pLoader har playlist load par decode karke har URI ko
+   <proxy2>?url=<enc(abs media2 URL)> mein badal deta hai, knight host
+   pehle media2 mein swap hota hai. Is se Blob preload ki zaroorat nahi:
+   tap seedha proxy2 master se chalta hai (FAST), aur 21 audio + 41
+   subs renditions master mein rehti hain — hls.js jab bhi koi track
+   load karta hai, us ki playlist bhi proxy2 se aati hai. Segment/MAP
+   URLs bhi isi tarah rewrite hote hain (phone par media2 direct band). */
+var VELVET_PROXY_HOST = "nova-velvet-proxy2-mkdrivedata-2285.vercel.app";
+function isVelvetProxyUrl(url){
+  try { return new URL(url).hostname === VELVET_PROXY_HOST; } catch(e){ return false; }
+}
+function rewriteVelPlaylist(text, upstreamUrl, proxyBase){
+  var lines = String(text).split(/\r?\n/), out = [], i, ln, abs;
+  for (i = 0; i < lines.length; i++) {
+    ln = lines[i].trim();
+    if (!ln) { out.push(""); continue; }
+    if (ln.charAt(0) === "#") {
+      out.push(ln.replace(/URI="([^"]+)"/g, function(m, uri){
+        try { abs = new URL(uri, upstreamUrl).href; } catch(e){ return m; }
+        abs = abs.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
+        return 'URI="' + proxyBase + '?url=' + encodeURIComponent(abs) + '"';
+      }));
+    } else {
+      try { abs = new URL(ln, upstreamUrl).href; } catch(e){ out.push(ln); continue; }
+      abs = abs.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
+      out.push(proxyBase + "?url=" + encodeURIComponent(abs));
+    }
+  }
+  return out.join("\n");
+}
+function makeVelLoader(state){
+  var Base = Hls.DefaultConfig.loader;
+  function VelLoader(config){ Base.call(this, config); }
+  VelLoader.prototype = Object.create(Base.prototype);
+  VelLoader.prototype.constructor = VelLoader;
+  VelLoader.prototype.load = function(context, config, callbacks){
+    var wrapped = {};
+    Object.keys(callbacks).forEach(function(k){ wrapped[k] = callbacks[k]; });
+    var orig = callbacks.onSuccess;
+    wrapped.onSuccess = function(response, stats, ctx, networkDetails){
+      try {
+        var t = (ctx && ctx.type) || context.type || "";
+        var isPl = (t === "manifest" || t === "level" || t === "subtitle" || t === "audioTrack");
+        if (isPl && response && typeof response.data === "string" && response.data.indexOf("#EXTM3U") >= 0) {
+          var pu = new URL((ctx && ctx.url) || context.url);
+          var upstream = pu.searchParams.get("url") || "";
+          if (upstream) response.data = rewriteVelPlaylist(response.data, upstream, pu.origin + pu.pathname);
+        }
+      } catch (e) { try { state.lastFilter = { error: String(e && e.message || e) }; } catch(_e){} }
+      orig(response, stats, ctx, networkDetails);
+    };
+    Base.prototype.load.call(this, context, config, wrapped);
+  };
+  return VelLoader;
+}
 function rewritePolPlaylist(text, upstreamUrl, proxyBase){
   var lines = String(text).split(/\r?\n/), out = [], i, ln, abs;
   for (i = 0; i < lines.length; i++) {
@@ -5858,9 +5737,11 @@ function makePolLoader(state){
    Non-Polaris lanes par koi farq nahi: pLoader sirf proxy-host URLs par
    rewrite karta hai, baqi sab pass-through. */
 function polLoaderOpts(url, state){
+  if (isVelvetProxyUrl(url)) return { pLoader: makeVelLoader(state) };
   return isPolarisProxyUrl(url) ? { pLoader: makePolLoader(state) } : {};
 }
 function loaderForStream(url, state){
+  if (isVelvetProxyUrl(url)) return makeVelLoader(state);
   return isPolarisProxyUrl(url) ? makePolLoader(state) : makePidLoader(state);
 }
 /* Shared filter state: one per page, set from the picked stream on every
