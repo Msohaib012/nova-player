@@ -1,13 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Velvet Diag v3 – Nova</title>
-<style>body{font-family:sans-serif;background:#111;color:#eee;padding:16px;line-height:1.5}button{padding:12px 18px;margin:6px 0;font-size:16px}pre{white-space:pre-wrap;background:#1c1c1c;padding:12px;border-radius:8px;font-size:13px}#log{font-size:13px}</style>
+<title>Velvet Diag v4 – Nova</title>
+<style>body{font-family:sans-serif;background:#111;color:#eee;padding:16px;line-height:1.5}button{padding:12px 18px;margin:6px 0;font-size:16px}pre{white-space:pre-wrap;background:#1c1c1c;padding:12px;border-radius:8px;font-size:13px}</style>
 </head><body>
-<h2>Velvet diagnostic v3 – phone test</h2>
+<h2>Velvet diagnostic v4 – phone test</h2>
 <button id="run">Run test</button>
-<button id="play">Run playback test (Jina source + media2 Blob)</button>
 <pre id="log"></pre>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
 <script>
 var logEl=document.getElementById('log');
 function L(s){logEl.textContent+=s+'\n';}
@@ -21,7 +19,7 @@ function ft(url,ms,mode){
     fetch(url,opt).then(function(r){
       return r.text().then(function(tx){
         if(done)return;done=true;clearTimeout(to);
-        res({ok:r.ok,st:r.status,ms:Math.round(performance.now()-t0),len:tx.length,tx:tx,headers:r.headers});
+        res({ok:r.ok,st:r.status,ms:Math.round(performance.now()-t0),len:tx.length,tx:tx});
       });
     }).catch(function(e){
       if(done)return;done=true;clearTimeout(to);
@@ -36,166 +34,40 @@ function parseReady(tx){
   try{var j=JSON.parse(tx.slice(a,b+1));if(j&&j.status==='ready'&&j.source&&j.source.url)return j.source.url;}catch(e){}
   return null;
 }
-var TMDB='969681';
-var SRC='https://media2.thugtv.st/api/stream/source/movie/'+TMDB;
-function loadHls(cb){
-  if(window.Hls){cb();return;}
-  var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js';
-  s.onload=cb;s.onerror=function(){L('hls.js load FAIL');};document.head.appendChild(s);
-}
 document.getElementById('run').onclick=function(){
   logEl.textContent='';
   L('UA: '+navigator.userAgent);
   L('Start: '+new Date().toLocaleTimeString());
-  var t0=performance.now();
-  ft('https://media2.thugtv.st/favicon.ico',12000).then(function(r){
-    L('media2 favicon status='+r.st+' '+(r.ok?'OK':'')+' '+r.ms+'ms len='+(r.len||0));
-    return ft(SRC,20000);
-  }).then(function(r){
-    L('source direct status='+r.st+' '+(r.ok?'OK':'')+' '+r.ms+'ms len='+(r.len||0));
-    var u=parseReady(r.tx);
-    if(u){L('SOURCE MILA: '+u.slice(0,120));window._kurl=u;}
-    else L('source direct se READY nahi mila');
-    return ft('https://r.jina.ai/'+SRC,25000);
-  }).then(function(r){
-    L('source Jina status='+r.st+' '+r.ms+'ms len='+(r.len||0));
-    var u=parseReady(r.tx);
-    if(u){L('JINA SOURCE MILA: '+u.slice(0,120));window._kurl=u;}
-    var kurl=window._kurl;
-    if(!kurl){L('CONCLUSION: source nahi mila');return;}
-    var kswap=kurl.replace('knight.thugtvrelay.icu','media2.thugtv.st');
-    L('master media2 url: '+kswap.slice(0,130));
-    return ft(kswap,20000).then(function(mr){
-      L('Master media2 status='+mr.st+' '+mr.ms+'ms len='+(mr.len||0)+' m3u8='+((mr.tx||'').indexOf('#EXTM3U')>=0));
-      if(!mr.ok||(mr.tx||'').indexOf('#EXTM3U')<0){L('CONCLUSION: master nahi aaya – yahi asal masla hai.');return;}
-      window._master=mr.tx;window._kswap=kswap;
-      var lines=mr.tx.split('\n'),vars=[];
-      for(var i=0;i<lines.length;i++){var ln=lines[i].trim();if(ln&&ln[0]!=='#')vars.push(ln);}
-      L('Variants mile: '+vars.length);
-      vars.slice(0,6).forEach(function(v){L('  '+v.slice(0,140));});
-      var v720=null;
-      for(var j=0;j<vars.length;j++){if(/720/.test(vars[j])){v720=vars[j];break;}}
-      var vt=v720||vars[0];
-      var vurl=vt.indexOf('http')===0?vt:new URL(vt,kswap).href;
-      return ft(vurl,20000).then(function(vr){
-        L('Variant status='+vr.st+' '+vr.ms+'ms len='+(vr.len||0)+' m3u8='+((vr.tx||'').indexOf('#EXTM3U')>=0));
-        if(!vr.ok){L('CONCLUSION: variant nahi aaya');return;}
-        var seg=null,ml=vr.tx.split('\n');
-        for(var k=0;k<ml.length;k++){var s2=ml[k].trim();if(s2&&s2[0]!=='#'){seg=s2;break;}}
-        if(!seg){L('CONCLUSION: variant mein segment nahi mila');return;}
-        var surl=seg.indexOf('http')===0?seg:new URL(seg,vurl).href;
-        L('Segment url host: '+surl.split('/')[2]+' path: '+surl.split('/').slice(3,6).join('/'));
-        return ft(surl,20000).then(function(sr){
-          L('Segment status='+sr.st+' '+sr.ms+'ms len='+(sr.len||0));
-          L('CONCLUSION: har rung phone se aaya – masla playback/Blob mein hai.');
-        });
+  var VC='/vc/yMB37QDuzW_zPdX4kOUa9e/moviebox/movies/tmdb-969681-Spider_Man_Brand_New_Day-2026-v2/index.m3u8';
+  var M='https://media2.thugtv.st'+VC;
+  var E=encodeURIComponent(M);
+  var SRC='https://media2.thugtv.st/api/stream/source/movie/969681';
+  var steps=[
+    ['media2 favicon (no-cors)', 'https://media2.thugtv.st/favicon.ico', 12000, 'no-cors'],
+    ['master direct', M, 20000, 'cors'],
+    ['source direct', SRC, 20000, 'cors'],
+    ['source Jina', 'https://r.jina.ai/'+SRC, 25000, 'cors'],
+    ['worker novavw master', 'https://nova-velvet-worker.mkdrivedata.workers.dev/?url='+E, 20000, 'cors'],
+    ['Vercel master', 'https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url='+E, 20000, 'cors'],
+    ['knight master direct', 'https://knight.thugtvrelay.icu'+VC, 20000, 'cors'],
+    ['knight favicon (no-cors)', 'https://knight.thugtvrelay.icu/favicon.ico', 12000, 'no-cors']
+  ];
+  var p=Promise.resolve();
+  steps.forEach(function(st){
+    p=p.then(function(){
+      return ft(st[1],st[2],st[3]).then(function(r){
+        var extra='';
+        if(r.tx&&r.tx.indexOf('#EXTM3U')>=0)extra=' m3u8=YES';
+        else if(r.tx)extra=' head='+r.tx.slice(0,50).replace(/\n/g,' ');
+        L(st[0]+' status='+r.st+' '+r.ms+'ms len='+(r.len||0)+extra);
       });
     });
-  }).then(function(){L('Done '+(Math.round(performance.now()-t0))+'ms');})
-  .catch(function(e){L('EXC '+e);});
-};
-document.getElementById('play').onclick=function(){
-  logEl.textContent='';
-  L('UA: '+navigator.userAgent);
-  L('Playback test shuru (Jina source + media2 Blob)...');
-  loadHls(function(){
-    ft('https://r.jina.ai/'+SRC,25000).then(function(r){
-      var u=parseReady(r.tx);
-      L('source Jina status='+r.st+' '+r.ms+'ms '+(u?'READY':'no'));
-      if(!u){L('CONCLUSION: Jina se source nahi mila');return;}
-      var kswap=u.replace('knight.thugtvrelay.icu','media2.thugtv.st');
-      return ft(kswap,20000).then(function(mr){
-        L('Master status='+mr.st+' '+mr.ms+'ms len='+(mr.len||0));
-        if(!mr.ok||(mr.tx||'').indexOf('#EXTM3U')<0){L('CONCLUSION: master Blob nahi bana');return;}
-        var master=mr.tx,base=kswap;
-        function abs(ln){return ln.indexOf('http')===0?ln:new URL(ln,base).href;}
-        function swap(s){return s.split('knight.thugtvrelay.icu').join('media2.thugtv.st');}
-        var lines=master.split('\n'),out=[],prev='';
-        var hasDefAudio=false;
-        lines.forEach(function(ln){
-          var t=ln.trim();
-          if(/TYPE=AUDIO/.test(t)&&/DEFAULT=YES/.test(t))hasDefAudio=true;
-        });
-        for(var i=0;i<lines.length;i++){
-          var ln=swap(lines[i]),t=ln.trim();
-          if(/TYPE=AUDIO/.test(t)&&!/DEFAULT=YES/.test(t)){continue;}
-          if(/TYPE=SUBTITLES/.test(t)&&!/LANGUAGE="(hi|ur)"/.test(t)){continue;}
-          out.push(ln);
-        }
-        var blobMaster=out.join('\n');
-        var vids=[];
-        var olines=blobMaster.split('\n');
-        for(var i2=0;i2<olines.length;i2++){
-          var l2=olines[i2].trim();
-          if(l2&&l2[0]!=='#'&&/\.m3u8/.test(l2))vids.push(l2);
-        }
-        L('Master Blob ban raha hai, variants: '+vids.length+' hasDefAudio='+hasDefAudio);
-        var jobs=vids.slice(0,3).map(function(v){
-          var vu=abs(v);
-          return ft(vu,15000).then(function(vr){
-            if(vr.ok&&(vr.tx||'').indexOf('#EXTM3U')>=0){
-              var vt2=swap(vr.tx).split('\n').map(function(x){
-                var tt=x.trim();
-                if(tt&&tt[0]!=='#')return abs(swap(tt));
-                var m=tt.match(/URI="([^"]+)"/);
-                if(m)return tt.replace(m[1],abs(swap(m[1])));
-                return x;
-              }).join('\n');
-              return {v:v,blob:URL.createObjectURL(new Blob([vt2],{type:'application/vnd.apple.mpegurl'}))};
-            }
-            L('variant Blob FAIL '+vr.st+' '+vr.ms+'ms '+vu.slice(0,80));
-            return {v:v,blob:null};
-          });
-        });
-        return Promise.all(jobs).then(function(res){
-          var audJobs=out.filter(function(x){return /TYPE=AUDIO/.test(x)&&/DEFAULT=YES/.test(x);}).map(function(x){
-            var m=x.match(/URI="([^"]+)"/);if(!m)return null;
-            var au=abs(swap(m[1]));
-            return ft(au,15000).then(function(ar){
-              if(ar.ok&&(ar.tx||'').indexOf('#EXTM3U')>=0){
-                var at2=swap(ar.tx).split('\n').map(function(xx){
-                  var tt2=xx.trim();
-                  if(tt2&&tt2[0]!=='#')return abs(swap(tt2));
-                  var mm=tt2.match(/URI="([^"]+)"/);
-                  if(mm)return tt2.replace(mm[1],abs(swap(mm[1])));
-                  return xx;
-                }).join('\n');
-                return {old:m[1],blob:URL.createObjectURL(new Blob([at2],{type:'application/vnd.apple.mpegurl'}))};
-              }
-              L('audio Blob FAIL '+ar.st+' '+ar.ms+'ms');
-              return {old:m[1],blob:null};
-            });
-          }).filter(Boolean);
-          return Promise.all(audJobs).then(function(ares){
-            var finalMaster=blobMaster;
-            res.forEach(function(r2){if(r2.blob)finalMaster=finalMaster.split(r2.v).join(r2.blob);});
-            ares.forEach(function(r3){if(r3.blob)finalMaster=finalMaster.split(r3.old).join(r3.blob);});
-            var mblob=URL.createObjectURL(new Blob([finalMaster],{type:'application/vnd.apple.mpegurl'}));
-            L('Playback shuru (Blob master)...');
-            var vid=document.createElement('video');
-            vid.style.cssText='width:100%;background:#000;max-height:60vh';
-            vid.controls=true;vid.playsInline=true;
-            document.body.appendChild(vid);
-            var hls=new Hls({enableWorker:true,maxBufferLength:30});
-            var errs=[];
-            hls.on(Hls.Events.ERROR,function(ev,data){
-              var s='HLS: '+(data&&data.type)+' / '+(data&&data.details)+' fatal='+(data&&data.fatal)+' url='+((data&&data.frag&&data.frag.url)||(data&&data.context&&data.context.url)||'');
-              if(errs.indexOf(s)<0){errs.push(s);L(s.slice(0,300));}
-            });
-            hls.on(Hls.Events.MANIFEST_PARSED,function(){L('MANIFEST_PARSED levels='+(hls.levels?hls.levels.length:'?'));});
-            vid.addEventListener('playing',function(){L('PLAYING! readyState='+vid.readyState+' '+vid.videoWidth+'x'+vid.videoHeight+' t='+Math.round(performance.now()));});
-            hls.loadSource(mblob);
-            hls.attachMedia(vid);
-            vid.play().catch(function(e){L('play() rej: '+(e&&e.name));});
-            setTimeout(function(){
-              L('Timeout 25s check: readyState='+vid.readyState+' paused='+vid.paused+' time='+vid.currentTime+' size='+vid.videoWidth+'x'+vid.videoHeight);
-              if(vid.readyState<3)L('CONCLUSION: playback nahi hua – upar HLS errors dekho.');
-              try{hls.destroy();}catch(e){}
-            },25000);
-          });
-        });
-      });
-    }).catch(function(e){L('EXC '+e);});
+  });
+  p.then(function(){
+    L('---');
+    L('Agar favicon OK lekin master/source FAIL hai to media2 ka IP/host phone network se block hai (VPN OFF karke dobara try karo).');
+    L('Agar sab FAIL hai to phone ka internet/DNS media2 tak nahi ja raha.');
+    L('Done');
   });
 };
 </script>
