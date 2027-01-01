@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.195 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
-<title>Nova Player — v6.195</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.196 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
+<title>Nova Player — v6.196</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.195"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.196"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3843,10 +3843,24 @@ async function probeVelvet(){
     var spath = kind === "tv" ? ("tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE) : ("movie/" + MEDIA_TMDB);
     var srcUrl = "https://media2.thugtv.st/api/stream/source/" + spath;
     var sr = await spkFetchText(srcUrl, 20000);
-    if (!sr.answered) return unreach;
-    if (!sr.ok) return dead;
+    /* v6.196 PHONE FIX: media2 source phone se seedha nahi aata (diag
+       proven: "source nahi mila"). Jina leg sandbox proven ready hai
+       aur Prime ticket phone par Jina se hi milta tha — yahan bhi
+       Jina fallback rakho: direct fail ho to Jina se source lo. */
     var sj = null;
-    try { sj = JSON.parse(sr.text); } catch (e) { sj = null; }
+    if (sr.answered && sr.ok) {
+      try { sj = JSON.parse(sr.text); } catch (e) { sj = null; }
+    }
+    if (!sj || sj.status !== "ready" || !sj.source || !sj.source.url) {
+      var jr = await spkFetchText("https://r.jina.ai/" + srcUrl, 20000);
+      if (jr.answered) {
+        var jt = String(jr.text || "");
+        var ja = jt.indexOf("{"), jb = jt.lastIndexOf("}");
+        if (ja >= 0 && jb > ja) {
+          try { sj = JSON.parse(jt.slice(ja, jb + 1)); } catch (e) { sj = null; }
+        }
+      }
+    }
     if (!sj || sj.status !== "ready" || !sj.source || !sj.source.url) return dead;
     var kurl = sj.source.url;
     var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
@@ -3883,7 +3897,7 @@ async function probeVelvet(){
             ml[vi] = ln.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
           }
         }
-        /* v6.195: har variant playlist bhi media2 mirror se Blob (Prime style)
+        /* v6.196: har variant playlist bhi media2 mirror se Blob (Prime style)
            taake phone par variant timeout na ho; segment/MAP URLs bhi
            knight->media2 swap. Variant fetch fail ho to master wali line
            media2 URL par hi rehti hai. */
@@ -3891,7 +3905,7 @@ async function probeVelvet(){
         for (var vj = 0; vj < ml.length; vj++) {
           var vl = (ml[vj] || "").trim();
           if (vl && vl.charAt(0) !== "#" && /^https?:\/\//i.test(vl)) {
-            /* v6.195 FAST: sirf 720p/480p variants Blob — 4K/1080p variant
+            /* v6.196 FAST: sirf 720p/480p variants Blob — 4K/1080p variant
                playlists badi aur slow hoti hain, woh master mein media2
                URL par hi rehte hain (hls.js aksar 720p chunta hai). */
             var prevInf = "";
@@ -3909,17 +3923,17 @@ async function probeVelvet(){
             }
           }).catch(function(){});
         }));
-        /* v6.195: EXT-X-MEDIA (audio/subtitle) playlists bhi Blob — in ke
+        /* v6.196: EXT-X-MEDIA (audio/subtitle) playlists bhi Blob — in ke
            andar segment URLs knight host par hotay hain (1027), master
            swap se nahi badalte. Har URI="..." ko fetch karke andar bhi
            knight->media2 swap karke Blob bana do. */
-        /* v6.195 FAST: sirf DEFAULT=YES audio Blob (English) — 62 playlists
+        /* v6.196 FAST: sirf DEFAULT=YES audio Blob (English) — 62 playlists
            Blob karna 23s leta tha. Baqi audio/subtitle URIs media2 URL par
            hi rehte hain (master swap se); user jab doosri language chune
            ga to hls.js usi media2 playlist se load karega aur uske andar
            ke knight segment URLs par frag error aayega — lekin default
            playback foran chalega. */
-        /* v6.195: hls.js AUTOSELECT tracks khud load karta hai — baqi 20
+        /* v6.196: hls.js AUTOSELECT tracks khud load karta hai — baqi 20
            audio renditions ki playlists ke andar knight segments (1027)
            fragLoadError dete hain is liye default playback bhi ruk jata
            hai. Master Blob se sirf English (DEFAULT) audio + Hindi/Urdu
@@ -3990,6 +4004,23 @@ async function probeKnight(){
         });
       }));
       for (var li2 = 0; li2 < res.length; li2++) { if (res[li2]) { ticketUrl = res[li2]; break; } }
+    }
+    if (!ticketUrl) {
+      /* v6.196: direct/moviebox-edge unavailable ho to media2 source
+         (Velvet wala rasta) try karo — Knight lane khaali na rahe. */
+      var msrc = "https://media2.thugtv.st/api/stream/source/" + kpath;
+      var msr = await spkFetchText(msrc, 20000);
+      var msj = null;
+      if (msr.answered && msr.ok) { try { msj = JSON.parse(msr.text); } catch (e) { msj = null; } }
+      if (!msj || msj.status !== "ready" || !msj.source || !msj.source.url) {
+        var mjr = await spkFetchText("https://r.jina.ai/" + msrc, 20000);
+        if (mjr.answered) {
+          var mjt = String(mjr.text || "");
+          var mja = mjt.indexOf("{"), mjb = mjt.lastIndexOf("}");
+          if (mja >= 0 && mjb > mja) { try { msj = JSON.parse(mjt.slice(mja, mjb + 1)); } catch (e) { msj = null; } }
+        }
+      }
+      if (msj && msj.status === "ready" && msj.source && msj.source.url) ticketUrl = msj.source.url;
     }
     if (!ticketUrl) return dead;
     var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
