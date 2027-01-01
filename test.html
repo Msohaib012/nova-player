@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.183 (Polaris FAST — pLoader se playlist rewrite, proxy pehla stream, Blob sirf backup; 1-min load khatam) -->
-<title>Nova Player — v6.183</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.184 (Rigel FAST — Vidrift source session-cache (tap par boot+source dobara nahi), picked MP4 head warm; tap-to-play tez) -->
+<title>Nova Player — v6.184</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.183"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.184"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2911,6 +2911,60 @@ function fetchJSONProxy(url, ms){ return fetchJSON(WORKER + encodeURIComponent(u
    NOT audio languages); Polaris 1x HLS; Orion/iarch source fetch failed in the
    preview browser (502/Failed to fetch) — lane stays, failure shows as unreachable. */
 var VID_BOOT_CACHE = {};
+/* v6.184 (user: "vidrift regel bhi fast karo"): Rigel MP4 lane tap par
+   fresh probe (v6.112 ONE DECISION) boot+source dobara leta tha — phone
+   par 3-4s sirf probe. Source ka ok+data answer session mein cache
+   hota hai (provider+title key); repeat taps probeVidrift ke andar se
+   hi cache se jawab dete hain, probeLane ka fresh-probe rule barqarar.
+   Signed MP4 URLs refresh hoti hain is liye TTL 2 minute hai, aur
+   playback fail (failStream) par entry bust ho jati hai taake agli
+   koshish taaza signed URLs par ho. HLS providers (BigBang/Polaris/Bolt)
+   par bhi ye cache kaam karta hai lekin un ke verify ab bhi har fresh
+   probe par chalte hain — Sirf Rigel MP4 ka tap-to-play faida hai kyunke
+   uska verify skip hai aur saara waqt boot+source mein jata tha. */
+var VID_SRC_CACHE = {};
+function vidSrcCacheKey(provider){
+  return provider + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
+}
+function vidSrcCacheGet(provider){
+  try {
+    var c = VID_SRC_CACHE[vidSrcCacheKey(provider)];
+    if (!c) return null;
+    if (Date.now() - c.at > 120000) { delete VID_SRC_CACHE[vidSrcCacheKey(provider)]; return null; }
+    return c;
+  } catch (e) { return null; }
+}
+function vidSrcCacheSet(provider, meta, data){
+  try { VID_SRC_CACHE[vidSrcCacheKey(provider)] = { meta: meta, data: data, at: Date.now() }; } catch (e) {}
+}
+function vidSrcCacheBust(provider){
+  try { delete VID_SRC_CACHE[vidSrcCacheKey(provider)]; } catch (e) {}
+}
+function vidProviderOfLane(srvId){
+  try {
+    var s = serverById(srvId);
+    if (s && s.rw && String(s.rw).indexOf("vidrift:") === 0) return String(s.rw).substring(8);
+  } catch (e) {}
+  return null;
+}
+/* v6.184: picked MP4 ka pehla chunk (256KB, moov shuru mein hai —
+   browser proven offset 36) preload ke waqt pehle se maangna. Is se
+   tap par browser ko naya TTFB nahi dena parta; Range/cache warm
+   hota hai. Sirf 256KB maangte hain, poora file download nahi hota.
+   Fail ho to chup chaap ignore — asal load video.src se hoga. */
+function vidWarmMp4Head(url){
+  try {
+    if (!url || !/\.mp4(\?|$)/i.test(url)) return;
+    var ctl = null; try { ctl = new AbortController(); } catch (e) {}
+    var to = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, 8000) : null;
+    var opts = { headers: { Range: "bytes=0-262143" }, credentials: "omit" };
+    if (ctl) opts.signal = ctl.signal;
+    fetch(url, opts).then(function(r){
+      if (to) clearTimeout(to);
+      try { return r.body ? r.body.cancel() : null; } catch (e) { return null; }
+    }).catch(function(){ if (to) clearTimeout(to); });
+  } catch (e) {}
+}
 function vidBootUrl(){
   if (MEDIA_TYPE === "tv") return "https://embed.vidrift.net/api/boot/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?exit=1";
   return "https://embed.vidrift.net/api/boot/movie/" + MEDIA_TMDB + "?exit=1";
@@ -3262,13 +3316,24 @@ async function probeVidrift(provider){
   var dead = { ok: false, streams: [], unreachable: false };
   var unreach = { ok: false, streams: [], unreachable: true };
   try {
-    var meta = await vidGetBoot();
-    if (!meta) return unreach;
-    var token = meta.playbackToken, parent = meta.parent || location.hostname;
-    var res = await vidFetchJson(vidSourceUrl(provider, token, parent), 15000);
-    if (!res.answered) return unreach;
-    if (!res.ok || !res.data) return dead;
-    var d = res.data;
+    /* v6.184 Rigel FAST: session source-cache — repeat tap par
+       boot+source dobara nahi. Cache hit par seedha streams expand
+       hote hain; miss par purana flow (boot + source) chalta hai aur
+       ok+data answer cache mein save hota hai. */
+    var cachedSrc = vidSrcCacheGet(provider);
+    var meta, d;
+    if (cachedSrc) {
+      meta = cachedSrc.meta; d = cachedSrc.data;
+    } else {
+      meta = await vidGetBoot();
+      if (!meta) return unreach;
+      var token = meta.playbackToken, parent = meta.parent || location.hostname;
+      var res = await vidFetchJson(vidSourceUrl(provider, token, parent), 15000);
+      if (!res.answered) return unreach;
+      if (!res.ok || !res.data) return dead;
+      d = res.data;
+      vidSrcCacheSet(provider, meta, d);
+    }
     var topSubs = vidNormSubs(d.subtitles || d.subs || []);
     var raw = d.streams || d.sources || [];
     if (!Array.isArray(raw) || !raw.length) return dead;
@@ -3385,7 +3450,17 @@ async function probeVidrift(provider){
        browser (host may 429 on Referer); let the player try and report.
        HLS lanes verify the manifest first, exactly like other natives. */
     var allMp4 = list.every(function(x){ return /\.mp4/i.test(x.url) && !/\.m3u8/i.test(x.url); });
-    if (allMp4) return { ok: true, streams: list, raw: d };
+    if (allMp4) {
+      /* v6.184: picked rung (Hindi-first jo playNative uthata hai) ka
+         head warm karo taake tap par pehla byte foran mile. Sirf
+         pehla Hindi rung (ya pehla stream agar Hindi na ho). */
+      try {
+        var warmPick = list[0];
+        for (var wi = 0; wi < list.length; wi++) if (/hindi/i.test(String(list[wi].name || ""))) { warmPick = list[wi]; break; }
+        if (warmPick) vidWarmMp4Head(warmPick.url);
+      } catch (e) {}
+      return { ok: true, streams: list, raw: d };
+    }
     /* v6.181 (user phone, proven): slow network par verify ka 4000ms
        proxy master (diag mein 3188ms akela) ko kaat deta hai aur parallel
        direct candidate foran dead de deta hai — ek unanswered + ek dead
@@ -3722,7 +3797,7 @@ function langUnionKey(srvId){
      nahi aa raha tha. Version badalne se purana cache ignore ho jayega aur naya
      probe saaf Multi-Audio naam ke saath aayega, phir menu hls.audioTracks se
      asal 22 renditions dikhayega. Sirf test player, live ko haath nahi. */
-  return "nova-lang-union-v8|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.175: key bump — Polaris purani tarteeb ignore, fresh probe Vercel-proxy-first order ke saath */
+  return "nova-lang-union-v9|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.184: key bump — Rigel source-cache ke saath nayi signed URLs, purani union entries ignore */
 }
 function readLangUnion(srvId){
   try {
@@ -5806,6 +5881,9 @@ function preloadNative(srvId, streams){
       }
     });
   } else {
+    /* v6.184: MP4 preload par picked file ka head pehle se warm —
+       adopt par tap-to-play mein TTFB bachta hai. */
+    try { if (pick.url && /\.mp4(\?|$)/i.test(pick.url)) vidWarmMp4Head(pick.url); } catch (e) {}
     video.src = pick.url;
     var mh = function(){
       video.removeEventListener("loadedmetadata", mh);
@@ -5843,14 +5921,17 @@ function failStream(why){
      only RAISE resumePos, and every failure re-arms the toast. */
   try { if (video && isFinite(video.currentTime) && video.currentTime > resumePos) resumePos = video.currentTime; } catch (e) {}
   failoverToast = true;
-  /* v6.147: VERIFY-ON-SELECT drop — curStreamIdx is the stream that
+    /* v6.147: VERIFY-ON-SELECT drop — curStreamIdx is the stream that
      just failed to play. If it came from the session union cache,
      drop it there so the next load's menu cannot resurrect it; the
      existing try-next/toast/failover below runs unchanged. A fresh
      probe re-adds the URL if upstream serves it again, so a
      transient failure self-heals. */
-  try { if (isNativeLane() && curServer && curStreams && curStreams[curStreamIdx] && curStreams[curStreamIdx].url) dropLangUnionEntry(curServer, curStreams[curStreamIdx].url); } catch (e) {}
-  try {
+    try { if (isNativeLane() && curServer && curStreams && curStreams[curStreamIdx] && curStreams[curStreamIdx].url) dropLangUnionEntry(curServer, curStreams[curStreamIdx].url); } catch (e) {}
+    /* v6.184: Vidrift MP4 (Rigel) playback fail par source-cache bust —
+       agli koshish taaza signed URLs par hogi, expire hue URLs par nahi. */
+    try { var _vp = vidProviderOfLane(curServer); if (_vp && curStreams && curStreams[curStreamIdx] && /\.mp4(\?|$)/i.test(String(curStreams[curStreamIdx].url || ""))) vidSrcCacheBust(_vp); } catch (e) {}
+    try {
     if (isNativeLane() && curStreams && curStreams.length) {
       for (var i = 0; i < curStreams.length; i++) {
         if (!triedStreamIdx[i]) {
@@ -6175,6 +6256,16 @@ function openPlayer(srvId, manual){
          (tracks empty then, flag unset); no-op when it already ran. */
       applyDefaultAudioPref();
       triedStreamIdx = {}; triedStreamIdx[curStreamIdx] = true; /* v6.70: the adopted preload stream counts as tried — its failure tries the lane's other streams */
+      /* v6.184: adopted MP4 preload — video.src pehle se set hai (preloadNative
+         ne lagaya tha), is liye sirf play karo, dobara src mat lagao.
+         HLS adopt par hls pehle se attach hai, video.src khaali rehta hai. */
+      try {
+        if (!hls && video && video.src && /\.mp4(\?|$)/i.test(video.src)) {
+          try { video.currentTime = 0; } catch (e) {}
+          attemptPlay();
+          return;
+        }
+      } catch (e) {}
       video.classList.remove("hidden");
       frame.classList.add("hidden");
       applyLaneChrome();
