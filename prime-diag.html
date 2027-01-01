@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Prime Diag v2 — Nova</title>
+<title>Prime Diag v3 — Nova</title>
 <style>
 body{background:#0b0b0f;color:#eee;font-family:system-ui,sans-serif;margin:0;padding:16px}
 h1{font-size:18px;margin:4px 0 12px}
@@ -14,9 +14,9 @@ video{width:100%;margin-top:14px;border-radius:10px;background:#000;aspect-ratio
 </style>
 </head>
 <body>
-<h1>Prime diagnostic v2 — variant/segment test</h1>
+<h1>Prime diagnostic v3 — har variant test</h1>
 <button id="run">Run test</button><button id="run2">Run playback test</button>
-<div id="log">Tap Run test: ticket, master, variant playlist, init segment aur pehla segment — har cheez phone se test hogi. Phir Run playback test asal player chalaye ga.</div>
+<div id="log">Tap Run test: ticket, master, phir HAR variant rung direct fetch (30s timeout), phir Jina se variant. Phir Run playback test.</div>
 <video id="vid" controls playsinline></video>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
 <script>
@@ -33,32 +33,12 @@ function fetchText(url, ms){
     var ctl = null; try { ctl = new AbortController(); } catch(e){}
     var done = false;
     function settle(v){ if (done) return; done = true; clearTimeout(to); resolve(v); }
-    var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch(e){} settle({answered:false, err:'timeout '+ms+'ms'}); }, ms || 20000);
+    var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch(e){} settle({answered:false, err:'timeout '+ms+'ms'}); }, ms || 30000);
     var opts = { credentials:'omit', cache:'no-store' };
     if (ctl) opts.signal = ctl.signal;
     var t0 = performance.now();
     fetch(url, opts).then(function(r){
       return r.text().then(function(t){ settle({answered:true, ok:r.ok, status:r.status, text:t, ms:Math.round(performance.now()-t0)}); }).catch(function(e){ settle({answered:false, err:String(e), ms:Math.round(performance.now()-t0)}); });
-    }).catch(function(e){ settle({answered:false, err:String(e), ms:Math.round(performance.now()-t0)}); });
-  });
-}
-function fetchHead(url, ms){
-  return new Promise(function(resolve){
-    var ctl = null; try { ctl = new AbortController(); } catch(e){}
-    var done = false;
-    function settle(v){ if (done) return; done = true; clearTimeout(to); resolve(v); }
-    var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch(e){} settle({answered:false, err:'timeout '+ms+'ms'}); }, ms || 20000);
-    var opts = { credentials:'omit', cache:'no-store' };
-    if (ctl) opts.signal = ctl.signal;
-    var t0 = performance.now();
-    fetch(url, opts).then(function(r){
-      var reader = r.body && r.body.getReader ? r.body.getReader() : null;
-      if (!reader) { settle({answered:true, ok:r.ok, status:r.status, bytes:-1, ms:Math.round(performance.now()-t0)}); return; }
-      reader.read().then(function(res){
-        var n = res && res.value ? res.value.length : 0;
-        try { reader.cancel(); } catch(e){}
-        settle({answered:true, ok:r.ok, status:r.status, bytes:n, ms:Math.round(performance.now()-t0)});
-      }).catch(function(e){ settle({answered:false, err:String(e), ms:Math.round(performance.now()-t0)}); });
     }).catch(function(e){ settle({answered:false, err:String(e), ms:Math.round(performance.now()-t0)}); });
   });
 }
@@ -71,7 +51,6 @@ function parseTicket(text){
   if (j && j.status === 'ready' && j.source && j.source.url && j.source.url.indexOf('direct-media.m3u8?ticket=') >= 0) return j.source.url;
   return null;
 }
-function hostOf(u){ try { return new URL(u).hostname; } catch(e){ return '?'; } }
 async function getTicket(){
   var legs = [
     'https://r.jina.ai/https://thugtv.cc/api/v-dsbetnwz/stream/direct/prime/movie/969681',
@@ -103,39 +82,29 @@ document.getElementById('run').addEventListener('click', async function(){
   for (var i = 0; i < lines.length; i++) {
     if (lines[i].indexOf('#EXT-X-STREAM-INF') === 0) {
       var res = /RESOLUTION=(\d+x\d+)/.exec(lines[i]);
-      var bw = /BANDWIDTH=(\d+)/.exec(lines[i]);
       var next = (lines[i+1] || '').trim();
-      if (next) variants.push({res: res ? res[1] : '?', bw: bw ? bw[1] : '?', url: next});
+      if (next) variants.push({res: res ? res[1] : '?', url: next});
     }
   }
-  L('inf', 'Variants mile: ' + variants.length);
-  variants.forEach(function(v){ L('inf', '  ' + v.res + ' bw=' + v.bw + ' host=' + hostOf(v.url)); });
-  if (!variants.length) { L('bad', 'CONCLUSION: master mein variant nahi mila.'); return; }
+  L('inf', 'Variants mile: ' + variants.length + ' — har rung direct test (30s timeout)...');
+  for (var vi = 0; vi < variants.length; vi++) {
+    var v = variants[vi];
+    var vr = await fetchText(v.url, 30000);
+    if (!vr.answered) L('bad', '  ' + v.res + ' direct FAIL: ' + (vr.err || '') + ' (' + (vr.ms || 0) + 'ms)');
+    else {
+      var vt = String(vr.text || '');
+      L(vr.ok && vt.indexOf('#EXTM3U') === 0 ? 'ok' : 'bad', '  ' + v.res + ' direct status=' + vr.status + ' ' + vr.ms + 'ms len=' + vt.length + ' m3u8=' + (vt.indexOf('#EXTM3U') === 0));
+    }
+  }
   var low = variants[variants.length - 1];
-  var vres = await fetchText(low.url, 20000);
-  if (!vres.answered) { L('bad', 'Variant (' + low.res + ') FAIL: ' + (vres.err || '') + ' (' + (vres.ms || 0) + 'ms) host=' + hostOf(low.url)); L('bad', 'CONCLUSION: variant playlist phone se nahi aa raha — yahi masla hai.'); return; }
-  var vText = String(vres.text || '');
-  var vM3u = vText.indexOf('#EXTM3U') === 0;
-  L(vres.ok && vM3u ? 'ok' : 'bad', 'Variant (' + low.res + ') status=' + vres.status + ' ' + vres.ms + 'ms len=' + vText.length + ' m3u8=' + vM3u);
-  if (!(vres.ok && vM3u)) { L('bad', 'Variant head: ' + vText.slice(0,150)); L('bad', 'CONCLUSION: variant playlist kharab hai.'); return; }
-  var vLines = vText.split('\n');
-  var mapUrl = null, segUrl = null;
-  for (var j = 0; j < vLines.length; j++) {
-    var ln = vLines[j].trim();
-    if (!mapUrl && ln.indexOf('#EXT-X-MAP') === 0) { var mm = /URI="([^"]+)"/.exec(ln); if (mm) mapUrl = mm[1]; }
-    if (!segUrl && ln && ln.charAt(0) !== '#') segUrl = ln;
-    if (mapUrl && segUrl) break;
+  L('inf', 'Ab sab se chota rung (' + low.res + ') Jina se test...');
+  var jr = await fetchText('https://r.jina.ai/' + low.url, 30000);
+  if (!jr.answered) L('bad', '  Jina variant FAIL: ' + (jr.err || ''));
+  else {
+    var jt = String(jr.text || '');
+    L(jt.indexOf('#EXTM3U') >= 0 ? 'ok' : 'bad', '  Jina variant status=' + jr.status + ' ' + jr.ms + 'ms len=' + jt.length + ' hasM3u8=' + (jt.indexOf('#EXTM3U') >= 0) + ' head=' + jt.slice(0,100));
   }
-  L('inf', 'MAP host=' + hostOf(mapUrl || '') + ' seg host=' + hostOf(segUrl || ''));
-  if (mapUrl) {
-    var im = await fetchHead(mapUrl, 20000);
-    L(im.answered ? 'ok' : 'bad', 'Init segment: ' + (im.answered ? ('status=' + im.status + ' bytes=' + im.bytes + ' ' + im.ms + 'ms') : ('FAIL ' + (im.err || ''))));
-  }
-  if (segUrl) {
-    var sg = await fetchHead(segUrl, 20000);
-    L(sg.answered ? 'ok' : 'bad', 'Pehla segment: ' + (sg.answered ? ('status=' + sg.status + ' bytes=' + sg.bytes + ' ' + sg.ms + 'ms') : ('FAIL ' + (sg.err || ''))));
-  }
-  L('inf', 'Ab Run playback test dabao — asal player chalega.');
+  L('inf', 'Ab Run playback test dabao.');
 });
 document.getElementById('run2').addEventListener('click', async function(){
   L('inf', 'Playback test shuru (naya ticket)...');
