@@ -2938,11 +2938,38 @@ async function spkFetchMeta(kind, id, season){
    module): language map, CDN-host allowlist, bandwidth/resolution
    tables. */
 var POKA_API = "https://vidrock.net/api";
-var POKA_LANGMAP = {english:"en",hindi:"hi",tamil:"ta",telugu:"te",kannada:"kn",malayalam:"ml",bengali:"bn",marathi:"mr",punjabi:"pa",gujarati:"gu",urdu:"ur",spanish:"es",french:"fr",german:"de",italian:"it",portuguese:"pt",russian:"ru",arabic:"ar",turkish:"tr",japanese:"ja",korean:"ko",chinese:"zh"};
+var POKA_LANGMAP = {english:"en",eng:"en",en:"en",hindi:"hi",hin:"hi",hi:"hi",tamil:"ta",tam:"ta",ta:"ta",telugu:"te",tel:"te",te:"te",kannada:"kn",kan:"kn",kn:"kn",malayalam:"ml",mal:"ml",ml:"ml",bengali:"bn",ben:"bn",bn:"bn",marathi:"mr",mar:"mr",mr:"mr",punjabi:"pa",pan:"pa",pa:"pa",gujarati:"gu",guj:"gu",gu:"gu",urdu:"ur",urd:"ur",ur:"ur",spanish:"es",spa:"es",es:"es",french:"fr",fra:"fr",fre:"fr",fr:"fr",german:"de",deu:"de",ger:"de",de:"de",italian:"it",ita:"it",it:"it",portuguese:"pt",por:"pt",pt:"pt",russian:"ru",rus:"ru",ru:"ru",arabic:"ar",ara:"ar",ar:"ar",turkish:"tr",tur:"tr",tr:"tr",japanese:"ja",jpn:"ja",ja:"ja",korean:"ko",kor:"ko",ko:"ko",chinese:"zh",zho:"zh",chi:"zh",zh:"zh",polish:"pl",pol:"pl",pl:"pl",czech:"cs",ces:"cs",cze:"cs",cs:"cs",hungarian:"hu",hun:"hu",hu:"hu",romanian:"ro",ron:"ro",rum:"ro",ro:"ro",dutch:"nl",nld:"nl",dut:"nl",nl:"nl",danish:"da",dan:"da",da:"da",swedish:"sv",swe:"sv",sv:"sv",norwegian:"no",nor:"no",nob:"no",nb:"no",no:"no",finnish:"fi",fin:"fi",fi:"fi",greek:"el",ell:"el",gre:"el",el:"el",thai:"th",tha:"th",th:"th",indonesian:"id",ind:"id",id:"id",malay:"ms",msa:"ms",may:"ms",ms:"ms",vietnamese:"vi",vie:"vi",vi:"vi",filipino:"fil",fil:"fil",ukrainian:"uk",ukr:"uk",uk:"uk",hebrew:"he",heb:"he",iw:"he",he:"he",persian:"fa",fas:"fa",per:"fa",fa:"fa",croatian:"hr",hrv:"hr",scr:"hr",hr:"hr",serbian:"sr",srp:"sr",sr:"sr",bulgarian:"bg",bul:"bg",bg:"bg",bosnian:"bs",bos:"bs",bs:"bs",albanian:"sq",sqi:"sq",alb:"sq",sq:"sq",afrikaans:"af",afr:"af",af:"af",swahili:"sw",swa:"sw",sw:"sw"};
 var POKA_HOST_RE = /(?:^|\.)(?:hscow\.com|fcxmb\.com|vedge\.cursed\.st)$/i;
 var POKA_BW = {2160:12000000, 1080:5000000, 720:2500000, 480:1200000, 360:700000, 0:2000000};
 var POKA_RES = {2160:3840, 1080:1920, 720:1280, 480:854, 360:640};
-var POKA_KEEP_LANGS = {en:1, hi:1, ta:1, te:1, kn:1, ml:1, bn:1, mr:1};
+function pokaLanguageInfo(entry, fallbackKey){
+  var fields = ["language", "lang", "languageName", "language_name", "audioLanguage", "audio_language", "languageCode", "language_code", "langCode", "lang_code", "audioLang", "audio_lang", "label"];
+  var raw = "";
+  for (var i = 0; i < fields.length; i++) {
+    var value = entry && entry[fields[i]];
+    if (typeof value === "string" && value.trim()) { raw = value.trim(); break; }
+  }
+  if (!raw && fallbackKey) {
+    var fallback = String(fallbackKey).trim();
+    if (POKA_LANGMAP[fallback.toLowerCase().replace(/[^a-z]/g, "")]) raw = fallback;
+  }
+  if (!raw) return { code: "und", group: "und:" + String(fallbackKey || "stream"), label: "Original" };
+  var normalized = raw.toLowerCase().replace(/_/g, "-").replace(/\s+/g, " ").trim();
+  var compact = normalized.replace(/[^a-z]/g, "");
+  var code = POKA_LANGMAP[compact] || POKA_LANGMAP[normalized] || "";
+  if (!code) {
+    var codeMatch = normalized.match(/^([a-z]{2,3})(?:-[a-z0-9]{2,8})?$/i);
+    if (codeMatch) code = codeMatch[1].toLowerCase();
+  }
+  if (!code) {
+    var firstWord = normalized.match(/^([a-z]{3,})/);
+    if (firstWord) code = POKA_LANGMAP[firstWord[1]] || "";
+  }
+  if (!code && typeof langCode3 === "function") code = langCode3(raw);
+  var label = code ? prettyLang(raw, code) : raw;
+  if (!label || label === code) label = raw;
+  return { code: code || "und", group: code || "name:" + normalized, label: label };
+}
 var pokaKeyPromise = null;
 function pokaGetKey(){
   if (pokaKeyPromise) return pokaKeyPromise;
@@ -3048,16 +3075,14 @@ async function probePoka(){
       var u;
       try { u = new URL(plain); } catch (e) { continue; }
       if (u.protocol !== "https:" || !POKA_HOST_RE.test(u.hostname)) continue;
-      var a = String(entry.language || "").trim();
-      var lang = POKA_LANGMAP[a.toLowerCase()] || (a ? a.slice(0, 2).toLowerCase() : "und");
-      decoded.push({ name: names[i], lang: lang, label: a || "Original", url: plain, height: pokaHeightOf(plain) });
+      var langInfo = pokaLanguageInfo(entry, names[i]);
+      decoded.push({ name: names[i], lang: langInfo.group, langCode: langInfo.code, label: langInfo.label, url: plain, height: pokaHeightOf(plain) });
     }
     if (!decoded.length) return dead;
     var meta = await spkFetchMeta(kind, MEDIA_TMDB, MEDIA_SEASON);
-    var minutes = 0, origLang = "en";
+    var minutes = 0;
     if (meta) {
       minutes = Number(meta.runtime || 0) || 0;
-      origLang = String(meta.original_language || "en").toLowerCase();
     }
     var kept = [];
     var results = await Promise.all(decoded.map(async function(c){
@@ -3066,10 +3091,7 @@ async function probePoka(){
         if (!info) return null;
         var floor = minutes ? Math.min(600, 60 * minutes * 0.6) : 60;
         if (info.duration < floor) return null;
-        if (meta) {
-          if (origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
-          if (minutes > 0 && Math.abs(info.duration / 60 - minutes) > Math.max(6, 0.2 * minutes)) return null;
-        }
+        if (meta && minutes > 0 && Math.abs(info.duration / 60 - minutes) > Math.max(6, 0.2 * minutes)) return null;
         c.height = info.height || c.height || 0;
         c.width = info.width || 0;
         return { c: c, dur: info.duration };
@@ -3084,10 +3106,10 @@ async function probePoka(){
         .map(function(x){ return x.c; })
         .sort(function(a, b){ return b.height - a.height; });
       var best = candidates[0];
-      return { url: best.url, name: "[" + best.label + "]", quality: pokaQualityLabel(best.height), format: "hls", subtitles: [], slowFrag: true };
+      return { url: best.url, name: "[" + best.label + "]", lang: best.langCode, quality: pokaQualityLabel(best.height), format: "hls", subtitles: [], slowFrag: true };
     });
     return verifyStreamList(list, 3000).then(function(v){
-      if (v.verified) return { ok: true, streams: list, raw: { poka: true, langs: langs } };
+      if (v.verified) return { ok: true, streams: list, raw: { poka: true, langs: langs.map(function(lang){ var x = kept.find(function(k){ return k.c.lang === lang; }); return x ? x.c.label : lang; }) } };
       if (v.anyUnanswered) return unreach;
       return dead;
     });
