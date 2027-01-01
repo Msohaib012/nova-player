@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.186 (Prime FAST — ticket master Blob rewrite, playback par master dobara fetch nahi; cold tap tez) -->
-<title>Nova Player — v6.186</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.187 (Prime PHONE FIX — Jina legs parallel race + 20s timeout, phone par 12s timeout fail hota tha) -->
+<title>Nova Player — v6.187</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.186"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.187"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3725,21 +3725,28 @@ async function probePrime(){
       "https://r.jina.ai/https://thugtv.cc/api/v-dsbetnwz/stream/direct/prime/" + path,
       "https://r.jina.ai/https://thugtv.st/api/v-dsbetnwz/stream/direct/prime/" + path
     ];
-    var ticketUrl = null;
-    for (var li = 0; li < legs.length && !ticketUrl; li++) {
-      for (var attempt = 0; attempt < 2 && !ticketUrl; attempt++) {
-        var r = await spkFetchText(legs[li], 12000);
-        if (!r.answered) continue;
+    /* v6.187: phone par Jina slow hota hai (sandbox 1.8s, phone 12s timeout
+       fail). Dono legs PARALLEL race + 20s timeout, ek retry round.
+       Pehla leg jo ticket de, wahi jeetay. */
+    function tryLeg(u){
+      return spkFetchText(u, 20000).then(function(r){
+        if (!r.answered) return null;
         var t = String(r.text || "");
         var a = t.indexOf("{"), b = t.lastIndexOf("}");
-        if (a < 0 || b <= a) continue;
+        if (a < 0 || b <= a) return null;
         var j = null;
         try { j = JSON.parse(t.slice(a, b + 1)); } catch (e) { j = null; }
-        if (j && j.status === "ready" && j.source && j.source.url && j.source.url.indexOf("direct-media.m3u8?ticket=") >= 0) ticketUrl = j.source.url;
-      }
+        if (j && j.status === "ready" && j.source && j.source.url && j.source.url.indexOf("direct-media.m3u8?ticket=") >= 0) return j.source.url;
+        return null;
+      });
+    }
+    var ticketUrl = null;
+    for (var round = 0; round < 2 && !ticketUrl; round++) {
+      var res = await Promise.all(legs.map(tryLeg));
+      for (var li2 = 0; li2 < res.length; li2++) { if (res[li2]) { ticketUrl = res[li2]; break; } }
     }
     if (!ticketUrl) return unreach;
-    var mres = await spkFetchText(ticketUrl, 12000);
+    var mres = await spkFetchText(ticketUrl, 20000);
     if (!mres.answered) return unreach;
     if (!mres.ok || String(mres.text || "").indexOf("#EXTM3U") !== 0) return dead;
     /* v6.186: master Blob bana do — variants absolute ticket URLs hain,

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prime Diag — Nova</title>
+<style>
+body{background:#0b0b0f;color:#eee;font-family:system-ui,sans-serif;margin:0;padding:16px}
+h1{font-size:18px;margin:4px 0 12px}
+button{background:#e50914;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-size:15px;font-weight:600}
+#log{white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:12.5px;line-height:1.55;background:#15151c;border:1px solid #26262f;border-radius:10px;padding:12px;margin-top:14px;word-break:break-word}
+.ok{color:#4ade80}.bad{color:#f87171}.inf{color:#93c5fd}
+video{width:100%;margin-top:14px;border-radius:10px;background:#000;aspect-ratio:16/9}
+</style>
+</head>
+<body>
+<h1>Prime diagnostic — phone test</h1>
+<button id="run">Run test</button>
+<div id="log">Tap Run test. Ye page har leg ka result dikhayega: Jina ticket, master direct, phir asal playback.</div>
+<video id="vid" controls playsinline></video>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<script>
+var logEl = document.getElementById('log');
+function L(cls, msg){
+  var d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = msg;
+  logEl.appendChild(d);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+function fetchText(url, ms){
+  return new Promise(function(resolve){
+    var ctl = null; try { ctl = new AbortController(); } catch(e){}
+    var done = false;
+    function settle(v){ if (done) return; done = true; clearTimeout(to); resolve(v); }
+    var to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch(e){} settle({answered:false, err:'timeout '+ms+'ms'}); }, ms || 20000);
+    var opts = { credentials:'omit', cache:'no-store' };
+    if (ctl) opts.signal = ctl.signal;
+    var t0 = performance.now();
+    fetch(url, opts).then(function(r){
+      return r.text().then(function(t){ settle({answered:true, ok:r.ok, status:r.status, text:t, ms:Math.round(performance.now()-t0)}); }).catch(function(e){ settle({answered:false, err:String(e), ms:Math.round(performance.now()-t0)}); });
+    }).catch(function(e){ settle({answered:false, err:String(e), ms:Math.round(performance.now()-t0)}); });
+  });
+}
+function parseTicket(text){
+  var t = String(text || '');
+  var a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  var j = null;
+  try { j = JSON.parse(t.slice(a, b + 1)); } catch(e){ return null; }
+  if (j && j.status === 'ready' && j.source && j.source.url && j.source.url.indexOf('direct-media.m3u8?ticket=') >= 0) return j.source.url;
+  return null;
+}
+document.getElementById('run').addEventListener('click', async function(){
+  logEl.innerHTML = '';
+  L('inf', 'UA: ' + navigator.userAgent);
+  L('inf', 'Start: ' + new Date().toLocaleTimeString());
+  var legs = [
+    ['jina-cc', 'https://r.jina.ai/https://thugtv.cc/api/v-dsbetnwz/stream/direct/prime/movie/969681'],
+    ['jina-st', 'https://r.jina.ai/https://thugtv.st/api/v-dsbetnwz/stream/direct/prime/movie/969681']
+  ];
+  var ticketUrl = null;
+  var results = await Promise.all(legs.map(function(lg){
+    return fetchText(lg[1], 20000).then(function(r){
+      if (!r.answered) { L('bad', lg[0] + ' FAIL: ' + (r.err || 'no answer') + ' (' + (r.ms || 0) + 'ms)'); return null; }
+      var tu = parseTicket(r.text);
+      L(tu ? 'ok' : 'bad', lg[0] + ' status=' + r.status + ' ' + r.ms + 'ms len=' + r.text.length + (tu ? ' TICKET MILA' : ' ticket nahi mila, head: ' + String(r.text).slice(0,120)));
+      return tu;
+    });
+  }));
+  for (var i = 0; i < results.length; i++) { if (results[i]) { ticketUrl = results[i]; break; } }
+  if (!ticketUrl) { L('bad', 'CONCLUSION: Jina se ticket nahi mila — masla ticket leg hai.'); return; }
+  L('ok', 'Master direct fetch kar raha hai...');
+  var m = await fetchText(ticketUrl, 20000);
+  if (!m.answered) { L('bad', 'Master FAIL: ' + (m.err || '') + ' (' + (m.ms || 0) + 'ms)'); return; }
+  L(m.ok && String(m.text).indexOf('#EXTM3U') === 0 ? 'ok' : 'bad', 'Master status=' + m.status + ' ' + m.ms + 'ms len=' + m.text.length + ' m3u8=' + (String(m.text).indexOf('#EXTM3U') === 0));
+  if (!(m.ok && String(m.text).indexOf('#EXTM3U') === 0)) { L('bad', 'CONCLUSION: master kharab hai.'); return; }
+  var playUrl = ticketUrl;
+  try { playUrl = URL.createObjectURL(new Blob([m.text], {type:'application/vnd.apple.mpegurl'})); } catch(e){}
+  L('inf', 'Playback test shuru...');
+  var vid = document.getElementById('vid');
+  var t0 = performance.now();
+  var done = false;
+  function fin(ok, msg){ if (done) return; done = true; L(ok ? 'ok' : 'bad', msg + ' (' + Math.round(performance.now()-t0) + 'ms)'); if (ok) L('ok', 'CONCLUSION: sab chal raha hai — Nova player mein bhi chalega.'); }
+  vid.addEventListener('playing', function(){ fin(true, 'PLAYING videoWidth=' + vid.videoWidth + 'x' + vid.videoHeight); }, {once:true});
+  vid.addEventListener('error', function(){ fin(false, 'Video error code=' + (vid.error && vid.error.code) + ' ' + (vid.error && vid.error.message)); }, {once:true});
+  setTimeout(function(){ fin(false, 'Playback timeout 15s — readyState=' + vid.readyState + ' paused=' + vid.paused); }, 15000);
+  try {
+    if (window.Hls && Hls.isSupported()) {
+      var hls = new Hls({enableWorker:true});
+      hls.on(Hls.Events.ERROR, function(ev, data){ L('bad', 'HLS error: ' + (data && data.type) + ' / ' + (data && data.details) + ' fatal=' + (data && data.fatal)); });
+      hls.loadSource(playUrl);
+      hls.attachMedia(vid);
+      vid.play().catch(function(e){ L('bad', 'play() reject: ' + String(e)); });
+    } else {
+      vid.src = playUrl;
+      vid.play().catch(function(e){ L('bad', 'play() reject: ' + String(e)); });
+    }
+  } catch(e) { fin(false, 'Playback throw: ' + String(e)); }
+});
+</script>
+</body>
+</html>
