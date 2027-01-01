@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.165 (Ultrashow 720p seg000 empty — rewritten 480p-only Blob master) -->
-<title>Nova Player — v6.165</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.166 (Ultrashow probe timeouts + parallel proxy/direct race) -->
+<title>Nova Player — v6.166</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.165"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.166"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3062,7 +3062,16 @@ async function probeVidrift(provider){
    480p variant (saath Hindi/English audio renditions, absolute token
    URLs ke saath) ki rewritten playlist Blob URL se di jati hai — bilkul
    Poka/Falcon pattern. Agar master fetch/rewrite fail ho jaye to purana
-   direct signed master URL fallback rehta hai. */
+   direct signed master URL fallback rehta hai.
+   v6.166 (2027-01-01, phone verdict — screenshot mein lane crossed):
+   v6.165 ke fetches par KOI timeout bound nahi tha — slow phone net
+   (134 KB/s) par page/master fetch latak jaye to probe kabhi resolve
+   nahi hota, lane kabhi ok kabhi dead (verified-dead cross) hota rehta
+   hai. Ab har fetch AbortController timeout ke saath hai (page 8s,
+   master 6s, verify 4s), proxy aur direct page legs PARALLEL race
+   karte hain (pehli kamyab jeet ti hai, doosri abort) — probe hamesha
+   ~14s launcher budget ke andar resolve hota hai. Master fetch bhi
+   direct + proxy dono se race karta hai. */
 function probeUltrashow(){
   var page = "https://p.ultrashow.club/?tmdb_id=" + MEDIA_TMDB + (MEDIA_TYPE === "tv" ? "&type=series&s=" + MEDIA_SEASON + "&e=" + MEDIA_EPISODE : "") + "&pub=bfalgchpm5e3";
   /* p.ultrashow.club CORS header nahi deta — browser direct fetch block
@@ -3070,10 +3079,38 @@ function probeUltrashow(){
      (WORKER = thugtv-proxy /?url=) se mangwate hain; worker CORS deta
      hai aur page ka HTML waisa hi milta hai. Direct HLS (media host,
      CORS *) Nova ke native player mein seedha chalta hai. */
-  var pageFetch = fetch(WORKER + encodeURIComponent(page)).then(function(r){
-    if (!r.ok) throw new Error("proxy http " + r.status);
-    return r.text();
-  }).catch(function(){ return fetch(page).then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.text(); }); });
+  /* v6.166: timeout-bound fetch + parallel proxy/direct race. Har leg
+     apne AbortController ke saath hai; pehli jeetne wali text deti hai
+     aur doosri leg abort ho jati hai. Koi leg jeete na to throw. */
+  function ultraFetchText(url, ms){
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) {}
+    var to = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, ms) : null;
+    var opts = {};
+    if (ctl) opts.signal = ctl.signal;
+    return fetch(url, opts).then(function(r){
+      if (to) clearTimeout(to);
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.text();
+    }).catch(function(e){ if (to) clearTimeout(to); throw e; });
+  }
+  function ultraRaceText(urls, ms){
+    return new Promise(function(resolve, reject){
+      var done = false, errs = 0;
+      urls.forEach(function(u){
+        ultraFetchText(u, ms).then(function(t){
+          if (done) return;
+          done = true;
+          resolve(t);
+        }).catch(function(e){
+          if (done) return;
+          errs++;
+          if (errs >= urls.length) reject(e);
+        });
+      });
+    });
+  }
+  var pageFetch = ultraRaceText([WORKER + encodeURIComponent(page), page], 8000);
   return pageFetch.then(function(html){
     var txt = html;
     try { txt = html.replace(/\\u0026/g, "&").replace(/\\u003d/g, "="); } catch (e) {}
@@ -3098,10 +3135,7 @@ function probeUltrashow(){
       var tok = qIdx >= 0 ? hlsUrl.substring(qIdx) : "";
       var baseUrl = qIdx >= 0 ? hlsUrl.substring(0, qIdx) : hlsUrl;
       var dirUrl = baseUrl.replace(/master\.m3u8$/, "");
-      rewritten = fetch(hlsUrl).then(function(r){
-        if (!r.ok) throw new Error("master http " + r.status);
-        return r.text();
-      }).then(function(masterTxt){
+      rewritten = ultraRaceText([hlsUrl, WORKER + encodeURIComponent(hlsUrl)], 6000).then(function(masterTxt){
         if (!masterTxt || masterTxt.indexOf("#EXTM3U") !== 0) return null;
         var lines = masterTxt.split(/\r?\n/);
         var outLines = ["#EXTM3U", "#EXT-X-VERSION:6"];
