@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.172 (Vidrift BigBang fast — cdn=pl first, verify on fast CDN) -->
-<title>Nova Player — v6.172</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.173 (Bolt fast — Auto/main first, master Blob se ek request bacha) -->
+<title>Nova Player — v6.173</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.172"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.173"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2123,6 +2123,18 @@ function sortProbeStreams(list){
     if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
     return 3;
   };
+  /* v6.173: Bolt rank — Blob master (resolve se bana, ek request bacha)
+     sab se pehle, phir Auto/main bbproxy, aakhir mein 4K. 4K pehle aane
+     ki wajah se player bare segments uthata tha aur startup latakta tha. */
+  var boltRank = function(u){
+    var uu = String(u || "");
+    if (uu.indexOf("blob:") === 0) return 0;
+    try { uu = decodeURIComponent(uu); } catch (e) {}
+    if (/\/v\/main\//i.test(uu)) return 1;
+    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
+    if (/\/v\/4k\//i.test(uu)) return 3;
+    return 4;
+  };
   return list.slice().sort(function(a, b){
     var ta = probeLangToken(a), tb = probeLangToken(b);
     var pa = Object.prototype.hasOwnProperty.call(LANG_ORDER, ta) ? LANG_ORDER[ta] : 6;
@@ -2133,6 +2145,8 @@ function sortProbeStreams(list){
     if (qa !== qb) return qa - qb;
     var ra = bbRank(a && a.url), rb = bbRank(b && b.url);
     if (ra !== rb) return ra - rb;
+    var ba = boltRank(a && a.url), bb2 = boltRank(b && b.url);
+    if (ba !== bb2) return ba - bb2;
     var ua = (a && a.url) || "", ub = (b && b.url) || "";
     return ua < ub ? -1 : (ua > ub ? 1 : 0);
   });
@@ -2982,6 +2996,69 @@ async function probeBoltNetlify(){
       list.push({ url: s.url, name: "[Multi-Audio]", quality: String(q), format: "hls", subtitles: [] });
     });
     if (!list.length) return dead;
+    /* v6.173 (2027-01-01, uska hukum: "bolt bhi behtar he but Thora aur
+       fast kar do"): Bolt timings (sandbox browser, 969681, v6.172):
+       resolve ~0.6-1.8s, master ~2.5s, variant ~2.7-3.2s, segment
+       ~2.2-3.9s (ek segment 8.0s tak latka) — tap-to-play kabhi ready
+       hi nahi hua jab pehla stream 4K tha. Do wajah: (1) sortProbeStreams
+       mein 4K ka quality rank 4 (sab se aakhir) parta hai, dono streams
+       ka naam "[Multi-Audio]" hai is liye lang token khaali rehta hai,
+       phir URL alphabetical sort "4k" ko "main" se pehle le aata hai —
+       player 4K utha leta tha jiske segments sab se bare aur slow hain.
+       Fix: Auto (main) stream pehle — usi mein 1080/720/480 qualities
+       hain, hls.js khud best quality chun lega. (2) Resolve response
+       mein har source ka master playlist text (s.master) pehle se mojood
+       hai — use bbproxy URLs ke saath rewrite karke Blob URL bana dein
+       taake player ko master ke liye ek aur ~2.5s Netlify request na
+       karna pare. Direct master URL 404 deta hai (api.vidbolt.cymru
+       direct master nahi deta), is liye Blob hi sahi rasta hai.
+       Baqi streams backup mein rehte hain — 4K bhi Quality menu mein
+       mojood rahega. */
+    function boltMasterBlob(s){
+      try {
+        if (!s || !s.master || typeof s.master !== "string") return null;
+        if (s.master.indexOf("#EXTM3U") !== 0) return null;
+        var base = String(s.url || "");
+        if (!/^https?:\/\//i.test(base)) return null;
+        var lines = s.master.split(/\r?\n/), out = [];
+        for (var i = 0; i < lines.length; i++) {
+          var ln = lines[i];
+          var t = ln.trim();
+          if (!t) continue;
+          if (t.charAt(0) === "#") {
+            ln = ln.replace(/URI="([^"]+)"/g, function(m, uri){
+              try { return 'URI="' + vidNetlifyProxyUrl(new URL(uri, base).href) + '"'; } catch (e) { return m; }
+            });
+            out.push(ln);
+          } else {
+            try { out.push(vidNetlifyProxyUrl(new URL(t, base).href)); } catch (e) { out.push(ln); }
+          }
+        }
+        return URL.createObjectURL(new Blob([out.join("\n")], { type: "application/vnd.apple.mpegurl" }));
+      } catch (e) { return null; }
+    }
+    function boltRank(x){
+      var uu = String((x && x.url) || "");
+      if (uu.indexOf("blob:") === 0) return 0;
+      try { uu = decodeURIComponent(uu); } catch (e) {}
+      if (/\/v\/main\//i.test(uu)) return 1;
+      if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
+      if (/\/v\/4k\//i.test(uu)) return 3;
+      return 4;
+    }
+    var blobList = [];
+    st.sources.forEach(function(s){
+      if (!s || !s.url) return;
+      var fmt2 = s.kind || s.format || (/\.m3u8/i.test(s.url) ? "hls" : "");
+      if (fmt2 !== "hls") return;
+      var bu = boltMasterBlob(s);
+      if (bu) {
+        var q2 = s.quality || (s.qualities && s.qualities.length ? s.qualities.join("/") : "Auto");
+        blobList.push({ url: bu, name: "[Multi-Audio]", quality: String(q2), format: "hls", forceHls: true, subtitles: [] });
+      }
+    });
+    list = blobList.concat(list);
+    list.sort(function(a, b){ return boltRank(a) - boltRank(b); });
     list = sortProbeStreams(list);
     var v = await verifyStreamList(list, 4000);
     if (v.verified) return { ok: true, streams: list, raw: res.data };
@@ -3394,7 +3471,7 @@ function langUnionKey(srvId){
      nahi aa raha tha. Version badalne se purana cache ignore ho jayega aur naya
      probe saaf Multi-Audio naam ke saath aayega, phir menu hls.audioTracks se
      asal 22 renditions dikhayega. Sirf test player, live ko haath nahi. */
-  return "nova-lang-union-v3|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.172: key bump — purani slow CDN tarteeb wala cache ignore, fresh probe saaf order ke saath */
+  return "nova-lang-union-v4|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.173: key bump — purani 4K-first tarteeb wala cache ignore, fresh probe Auto-first order ke saath */
 }
 function readLangUnion(srvId){
   try {
