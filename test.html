@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.192 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
-<title>Nova Player — v6.192</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.193 (Velvet/Knight FIX — knight host 1027 rate-limit bypass: media2 mirror + Vercel proxy pLoader host-swap, audio/subtitle renditions sath) -->
+<title>Nova Player — v6.193</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.192"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.193"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3883,7 +3883,7 @@ async function probeVelvet(){
             ml[vi] = ln.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
           }
         }
-        /* v6.192: har variant playlist bhi media2 mirror se Blob (Prime style)
+        /* v6.193: har variant playlist bhi media2 mirror se Blob (Prime style)
            taake phone par variant timeout na ho; segment/MAP URLs bhi
            knight->media2 swap. Variant fetch fail ho to master wali line
            media2 URL par hi rehti hai. */
@@ -3897,6 +3897,29 @@ async function probeVelvet(){
             if (vr.answered && vr.ok && String(vr.text || "").indexOf("#EXTM3U") >= 0) {
               var vt = String(vr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
               try { ml[vIdx] = URL.createObjectURL(new Blob([vt], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
+            }
+          }).catch(function(){});
+        }));
+        /* v6.193: EXT-X-MEDIA (audio/subtitle) playlists bhi Blob — in ke
+           andar segment URLs knight host par hotay hain (1027), master
+           swap se nahi badalte. Har URI="..." ko fetch karke andar bhi
+           knight->media2 swap karke Blob bana do. */
+        var mJobs = [];
+        for (var mj = 0; mj < ml.length; mj++) {
+          var mLine = ml[mj] || "";
+          if (mLine.indexOf("EXT-X-MEDIA") >= 0) {
+            var um = mLine.match(/URI="([^"]+)"/);
+            if (um && um[1]) mJobs.push({ idx: mj, uri: um[1] });
+          }
+        }
+        await Promise.all(mJobs.map(function(job){
+          return spkFetchText(job.uri, 15000).then(function(mr){
+            if (mr.answered && mr.ok && String(mr.text || "").indexOf("#EXTM3U") >= 0) {
+              var mt2 = String(mr.text).split("knight.thugtvrelay.icu").join("media2.thugtv.st");
+              try {
+                var bUrl = URL.createObjectURL(new Blob([mt2], { type: "application/vnd.apple.mpegurl" }));
+                ml[job.idx] = ml[job.idx].replace('URI="' + job.uri + '"', 'URI="' + bUrl + '"');
+              } catch (e) {}
             }
           }).catch(function(){});
         }));
