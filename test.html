@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.179 (Polaris session playlist cache — repeat tap tez; subtitle playlists Blob) -->
-<title>Nova Player — v6.179</title>
+<!-- pages-rebuild 2027-01-01 PKT: v6.180 (Polaris slow-network fix — 12s timeout + retry + concurrency 4 + warm probe retry) -->
+<title>Nova Player — v6.180</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.179"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.180"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3014,18 +3014,27 @@ var POL_BLOB_SEQ = 0;
    Polaris tap karne par Blob dobara fetch nahi hota (sirf source + segments).
    Sirf #EXTM3U texts cache hote hain; segments is function se guzarte hi nahi. */
 var POL_TEXT_CACHE = {};
-async function polFetchText(url, ms){
-  if (POL_TEXT_CACHE[url]) return POL_TEXT_CACHE[url];
+async function polFetchTextOnce(url, ms){
   var c = new AbortController();
-  var t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 6000);
+  var t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 12000);
   try {
     var r = await fetch(url, { signal: c.signal, credentials: "omit" });
     if (!r.ok) return null;
-    var txt = await r.text();
-    if (txt && txt.indexOf("#EXTM3U") === 0) POL_TEXT_CACHE[url] = txt;
-    return txt;
+    return await r.text();
   } catch (e) { return null; }
   finally { clearTimeout(t); }
+}
+async function polFetchText(url, ms){
+  /* v6.180 (user phone diag proven): phone par akela variant 7245ms laga
+     tha — 6000ms timeout har playlist ko maar deta tha, Blob kabhi banta
+     hi nahi tha aur lane "no stream found" dikhata tha. Ab timeout 12s
+     aur ek automatic retry (timeout/network par). Diag mein har step
+     akela 200 aaya tha, is liye ye sirf waqt ka masla hai. */
+  if (POL_TEXT_CACHE[url]) return POL_TEXT_CACHE[url];
+  var txt = await polFetchTextOnce(url, ms || 12000);
+  if (!txt) txt = await polFetchTextOnce(url, ms || 12000);
+  if (txt && txt.indexOf("#EXTM3U") === 0) POL_TEXT_CACHE[url] = txt;
+  return txt;
 }
 function polRewriteText(text, upstreamUrl, toUrl){
   var lines = String(text).split(/\r?\n/), out = [], i, ln;
@@ -3047,12 +3056,12 @@ function polBlob(text){
   return URL.createObjectURL(new Blob([text], { type: "application/vnd.apple.mpegurl" }));
 }
 async function polVariantBlob(absUrl){
-  var text = await polFetchText(vidPolarisProxyUrl(absUrl), 6000);
+  var text = await polFetchText(vidPolarisProxyUrl(absUrl));
   if (!text || text.indexOf("#EXTM3U") !== 0) return null;
   return polBlob(polRewriteText(text, absUrl, vidPolarisProxyUrl));
 }
 async function polMasterBlob(masterUrl){
-  var text = await polFetchText(vidPolarisProxyUrl(masterUrl), 6000);
+  var text = await polFetchText(vidPolarisProxyUrl(masterUrl));
   if (!text || text.indexOf("#EXTM3U") !== 0) return null;
   var lines = text.split(/\r?\n/), out = [], jobs = [], i, ln, abs;
   for (i = 0; i < lines.length; i++) {
@@ -3067,7 +3076,7 @@ async function polMasterBlob(masterUrl){
           var sLine = ln, sIdx = out.length;
           out.push(sLine);
           jobs.push((function(line, ix){
-            return (async function(){
+            return async function(){
               var m = line.match(/URI="([^"]+)"/);
               if (!m) return;
               try {
@@ -3075,7 +3084,7 @@ async function polMasterBlob(masterUrl){
                 var vb2 = await polVariantBlob(aU);
                 if (vb2) out[ix] = line.replace(/URI="[^"]+"/, 'URI="' + vb2 + '"');
               } catch (e) {}
-            })();
+            };
           })(sLine, sIdx));
           continue;
         }
@@ -3094,15 +3103,35 @@ async function polMasterBlob(masterUrl){
         var slot = out.length;
         out.push("");
         jobs.push((function(a, ix){
-          return polVariantBlob(a).then(function(vb){ out[ix] = vb || vidPolarisProxyUrl(a); });
+          return async function(){
+            var vb = await polVariantBlob(a);
+            out[ix] = vb || vidPolarisProxyUrl(a);
+          };
         })(abs, slot));
       } else {
         out.push(vidPolarisProxyUrl(abs));
       }
     }
   }
-  await Promise.all(jobs);
+  await polMapLimit(jobs, 4);
   return polBlob(out.join("\n"));
+}
+/* v6.180: limited-parallel — slow phone network par 16-20 parallel
+   playlist fetches ek doosre ko latka dete hain; 4 ek saath kaafi tez
+   bhi hain aur bojh bhi kam. jobs pehle se chal rahe promises hain, is
+   liye yahan sirf thunk-queue chalti hai (neeche dekho). */
+async function polMapLimit(thunks, limit){
+  var idx = 0;
+  async function worker(){
+    while (idx < thunks.length) {
+      var cur = thunks[idx++];
+      try { await cur(); } catch (e) {}
+    }
+  }
+  var n = Math.min(limit || 4, thunks.length);
+  var ws = [];
+  for (var i = 0; i < n; i++) ws.push(worker());
+  await Promise.all(ws);
 }
 /* Bolt native Netlify (2026-12-27, sirf test player): purana Bolt (castle-api ->
    purana Netlify vb) VidBolt ki Cloudflare block ki wajah se khaali hai. Naya
@@ -3317,6 +3346,10 @@ async function probeVidrift(provider){
       for (var pi = 0; pi < polPending.length; pi++) {
         try {
           var pbu = await polMasterBlob(polPending[pi].u);
+          /* v6.180: slow network par pehli koshish mein Blob na bane to
+             ek dafa aur (cache aadha bhara hota hai, doosri koshish tez
+             hoti hai). Is ke baghair lane "no stream found" dikhata tha. */
+          if (!pbu) pbu = await polMasterBlob(polPending[pi].u);
           if (pbu) polBlobs.push({ url: pbu, name: polPending[pi].name, quality: polPending[pi].quality, format: "hls", forceHls: true, subtitles: polPending[pi].subtitles });
         } catch (e) {}
       }
