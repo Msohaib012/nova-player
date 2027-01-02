@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.213</title>
+<title>Nova Player — v6.214</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -4074,6 +4074,27 @@ function probeRW(srv, onProgress){
   });
 }
 var PROBE = {};
+/* v6.214: unavailable-server dim state — Bolt unavailable tha lekin
+   list me safed dikha. Wajah: (1) unreachable/timeout jawab kabhi
+   LANE_DEAD me record hi nahi hota tha (v6.80 rule), (2) koi baad
+   wala ok probe mark mita deta tha, playback success se pehle.
+   Ab mark sessionStorage me per title/episode persist hota hai,
+   sheet reopen / server switch / page reload par rehta hai, aur
+   sirf asal 'playing' success par clear hota hai. */
+var LANE_DEAD = {};
+function laneDeadKey(){ return "nova-lane-unavail-v1|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; }
+function persistLaneDead(){ try { sessionStorage.setItem(laneDeadKey(), JSON.stringify(Object.keys(LANE_DEAD))); } catch (e) {} }
+function restoreLaneDead(){
+  LANE_DEAD = {};
+  try {
+    var arr = JSON.parse(sessionStorage.getItem(laneDeadKey()) || "[]");
+    if (Array.isArray(arr)) arr.forEach(function(id){ if (typeof id === "string" && id) LANE_DEAD[id] = true; });
+  } catch (e) {}
+  return LANE_DEAD;
+}
+function markLaneDead(id){ if (!id) return; LANE_DEAD[id] = true; persistLaneDead(); }
+function clearLaneDead(id){ if (!id || !LANE_DEAD[id]) return; delete LANE_DEAD[id]; persistLaneDead(); }
+restoreLaneDead();
 var bestIdx = -1;
 /* v6.64: one in-flight probe per lane+episode — the background probes and
    the play chain share a single fetch, so a slow lane is never fetched
@@ -4222,7 +4243,7 @@ function handleSamplerProgress(srv, gate, myCrossGen, snap){
         var r = { ok: true, streams: union, raw: snap.firstData || null };
         PROBE[srv.id] = r;
         harvestTitleSubs();
-        delete LANE_DEAD[srv.id];
+        /* v6.214: ok probe mark nahi mitata — sirf playing success */
         notifyProbeProgress(srv, r);
         enrichPlayingLane(srv, union);
       }
@@ -4273,7 +4294,7 @@ function probeLane(srv, fresh){
            (unreachable) means the lane was never reached, usually a slow
            net, and must never cross it. Only an API that actually answered
            "no streams" earns the cross. */
-        if (r.ok) delete LANE_DEAD[srv.id]; else if (!r.unreachable) LANE_DEAD[srv.id] = true;
+        if (!r.ok && !r.unreachable) markLaneDead(srv.id); /* v6.214: ok probe par dim rehta hai, playing par clear */
       }
       return r;
     });
@@ -4747,7 +4768,7 @@ function srvRowHtml(srv){
      left skipped servers uncrossed (unreachable probes, ok-probe-but-
      dead-streams, and all embed lanes never crossed). A dead lane
      never shows the tick, even if it is still the current one. */
-  var fail = !!LANE_DEAD[srv.id];
+  var fail = !!LANE_DEAD[srv.id] || !!(typeof PROBE !== "undefined" && PROBE[srv.id] && !PROBE[srv.id].ok); /* v6.214 */
   return '<button class="srv' + (fail ? " fail" : "") + (sel ? " sel" : "") + '" data-srv="' + srv.id + '"><span class="r1"><span class="nm">' + srv.name + "</span>" + ((sel && !fail) ? '<span class="st ok">' + ckSvg() + "</span>" : "") + "</span></button>";
 }
 function ckSvg(){ return '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'; }
@@ -4860,9 +4881,10 @@ function switchEpisode(s, e){
   q.set("type", "tv"); q.set("tmdb", MEDIA_TMDB); q.set("s", String(s)); q.set("e", String(e));
   history.replaceState(null, "", location.pathname + "?" + q.toString());
   closeAllSheets();
+  restoreLaneDead(); /* v6.214: is episode ke saved unavailable marks */
   openPlayer(curServer || "arenahls", true);
   chainActive = true; /* new episode, new auto chain (the manual=true above only picked the episode) */
-  deferredLanes = {}; adoptedDeferred = {}; LANE_DEAD = {}; /* v6.71: new episode, new facts — dead marks reset */
+  deferredLanes = {}; adoptedDeferred = {};
 }
 function stepEpisode(dir){
   var n = epCount(MEDIA_SEASON);
@@ -4915,12 +4937,12 @@ var chainActive = false, deferredLanes = {}, adoptedDeferred = {};
    cross. Set only at a decision point (probe empty after retry, every
    stream failed, dead embed), never on a mere probe reading; cleared
    when the lane plays again or the episode changes. */
-var LANE_DEAD = {};
+/* v6.214: LANE_DEAD pehle script me restore ho chuka — overwrite nahi */
 /* v6.112: crossLane — the ONLY way a playback/decision point crosses a
    lane. It bumps CROSS_GEN so a probe that started before the cross
    can never write over it (see probeLane). probeLane's own cross
    write does not use this helper: it is the probe answer itself. */
-function crossLane(id){ LANE_DEAD[id] = true; CROSS_GEN[id] = (CROSS_GEN[id] || 0) + 1;
+function crossLane(id){ markLaneDead(id); CROSS_GEN[id] = (CROSS_GEN[id] || 0) + 1;
   /* v6.213: fail = spinner hat jaye, naam dim (LANE_DEAD se) */
   try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} }
 /* v6.110: resumePos = position (seconds) of a stream that actually played,
@@ -6326,7 +6348,7 @@ function failStream(why){
     }
     /* AniFlow manual pick stays selected (2026-12-21): no silent
        switch to Prime; toast + panel so user can re-tap AniFlow. */
-    if (curServer === "aniflow" && !chainActive) { try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} showSpin(false); toast("AniFlow stream ruk gaya — dobara AniFlow tap karo", 5000); try { renderSrvPanel(); } catch(e){} return; }
+    if (curServer === "aniflow" && !chainActive) { markLaneDead(curServer); try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} showSpin(false); toast("AniFlow stream ruk gaya — dobara AniFlow tap karo", 5000); try { renderSrvPanel(); } catch(e){} return; }
     crossLane(curServer); /* v6.71: every stream tried (or none existed) — proven dead, cross it */
     failoverFrom(curServer, why);
   } catch (e) { try { crossLane(curServer); } catch (e2) {} failoverFrom(curServer, why); }
@@ -6582,6 +6604,10 @@ function nextFailoverCandidate(failedId){
   return null;
 }
 function failoverFrom(failedId, why){
+  /* v6.214: har failover = ye server unavailable — unreachable/timeout
+     par bhi dim mark record karo (Bolt wala bug yahi tha). Playing
+     success par clear ho jayega. */
+  markLaneDead(failedId);
   chainActive = true;
   failoverToast = true; /* v6.110: a failover is in flight — the first 'playing' event names the server that actually lands. v6.111: failStream re-arms it on every failure too, so an intermediate 'playing' from a dying stream can never spend the toast for the stream that finally lands; the landed toast lasts 5s and is only ever overwritten by a LATER failure's Trying toast. */
   var next = nextFailoverCandidate(failedId);
@@ -6709,7 +6735,7 @@ function openPlayer(srvId, manual){
           renderSrvPanel(); refreshSettingsIfOpen();
           maybeAdoptDeferred(srvId, r);
           if (curServer !== srvId) return;
-          if (r.ok) { delete LANE_DEAD[srvId]; showSpin(false); playNative(r.streams); return; }
+          if (r.ok) { showSpin(false); playNative(r.streams); return; } /* v6.214: dim playing success par clear */
           /* v6.112 ONE DECISION: no re-probe rounds for a verified-
              dead answer. v6.113: an UNREACHABLE answer is retried on
              the same lane only (auto chain, max 2 fresh re-probes —
@@ -6975,7 +7001,7 @@ function armChainGuard(){
   }, 35000);
 }
 video.addEventListener("timeupdate", function(){ try { stuckLastTime = video.currentTime; } catch (e) {} });
-video.addEventListener("playing", function(){ showSpin(false); clearTimeout(playWatchdog); playWatchdog = null; chainActive = false; if (splashHold) { if (document.hidden) { /* v6.67: do not hide unseen — the visibility handler shows it on return */ } else maybeClearSplash(); /* v6.77: dismiss on playback, but not before the minimum beat and never with sound behind the splash — the old at-once dismiss (v6.75) made the launcher flash by unseen on fast nets */ } var firstPlay = !playedOnce; /* v6.111: only the attempt's FIRST 'playing' may rescue a dropped resume seek — later play/resume events must never yank the playhead after a deliberate user seek */ if (firstPlay) { try { applyResumeSeek(); } catch (e) {} } stuckLastTime = video.currentTime || 0; playedOnce = true; armStuckWatch(); delete LANE_DEAD[curServer]; /* v6.71: it plays — the cross lifts */ if (failoverToast) { failoverToast = false; try { setSrcLine(serverName(curServer), serverIndex(curServer)); } catch (e) {} toast("Playing on " + serverName(curServer), 5000); } /* v6.110: name the ACTUAL playing server — the failover toasts only ever named candidates being tried. v6.111: 5s so it survives the chain, and failStream re-arms the flag on every failure, so a dying stream's brief 'playing' can never spend it; setSrcLine above writes the LAUNCHER line (#lauSrcName, hidden while playing) — the visible top-left ARENAFLIX is the static .wmLock brand lockup and is intentionally unchanged; the toast + panel tick are the visible actual-server signals */ if ($("srvPanel") && $("srvPanel").classList.contains("open")) renderSrvPanel(); try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} refreshSettingsIfOpen(); });
+video.addEventListener("playing", function(){ showSpin(false); clearTimeout(playWatchdog); playWatchdog = null; chainActive = false; if (splashHold) { if (document.hidden) { /* v6.67: do not hide unseen — the visibility handler shows it on return */ } else maybeClearSplash(); /* v6.77: dismiss on playback, but not before the minimum beat and never with sound behind the splash — the old at-once dismiss (v6.75) made the launcher flash by unseen on fast nets */ } var firstPlay = !playedOnce; /* v6.111: only the attempt's FIRST 'playing' may rescue a dropped resume seek — later play/resume events must never yank the playhead after a deliberate user seek */ if (firstPlay) { try { applyResumeSeek(); } catch (e) {} } stuckLastTime = video.currentTime || 0; playedOnce = true; armStuckWatch(); clearLaneDead(curServer); /* v6.214: it plays — dim lifts, persist bhi clear */ if (failoverToast) { failoverToast = false; try { setSrcLine(serverName(curServer), serverIndex(curServer)); } catch (e) {} toast("Playing on " + serverName(curServer), 5000); } /* v6.110: name the ACTUAL playing server — the failover toasts only ever named candidates being tried. v6.111: 5s so it survives the chain, and failStream re-arms the flag on every failure, so a dying stream's brief 'playing' can never spend it; setSrcLine above writes the LAUNCHER line (#lauSrcName, hidden while playing) — the visible top-left ARENAFLIX is the static .wmLock brand lockup and is intentionally unchanged; the toast + panel tick are the visible actual-server signals */ if ($("srvPanel") && $("srvPanel").classList.contains("open")) renderSrvPanel(); try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} refreshSettingsIfOpen(); });
   video.addEventListener("canplay", function(){ if (video.readyState >= 3) showSpin(false); });
 video.addEventListener("waiting", function(){ if (isNativeLane()) showSpin(true); });
 video.addEventListener("progress", function(){ lastProgressAt = Date.now(); }); /* v6.80: bytes-arriving signal for the stuck/chain-guard gates */
@@ -8219,8 +8245,8 @@ function renderQualSheetUI(){
  var order=serverOrder();
  var USFLAG='<span class="subflag srvflag"><svg viewBox="0 0 34 24" preserveAspectRatio="none"><rect width="34" height="24" fill="#fff"/><rect width="34" height="3.4" fill="#b22234"/><rect y="6.9" width="34" height="3.4" fill="#b22234"/><rect y="13.7" width="34" height="3.4" fill="#b22234"/><rect y="20.6" width="34" height="3.4" fill="#b22234"/><rect width="16" height="13" fill="#3c3b6e"/><circle cx="4" cy="3.5" r="1" fill="#fff"/><circle cx="8" cy="3.5" r="1" fill="#fff"/><circle cx="12" cy="3.5" r="1" fill="#fff"/><circle cx="4" cy="7" r="1" fill="#fff"/><circle cx="8" cy="7" r="1" fill="#fff"/><circle cx="12" cy="7" r="1" fill="#fff"/><circle cx="4" cy="10.5" r="1" fill="#fff"/><circle cx="8" cy="10.5" r="1" fill="#fff"/><circle cx="12" cy="10.5" r="1" fill="#fff"/></svg></span>';
  function srvRows(lane){return order.filter(function(id){var s=serverById(id);return s&&s.lane===lane;}).map(function(id){var s=serverById(id);
-  var unavail=false;try{unavail=!!(typeof LANE_DEAD!=="undefined"&&LANE_DEAD[id])||!!(typeof PROBE!=="undefined"&&PROBE[id]&&!PROBE[id].ok&&!PROBE[id].unreachable);}catch(e){}
-  var trying=(id===tryingServer&&!unavail);
+  var unavail=false;try{unavail=!!(typeof LANE_DEAD!=="undefined"&&LANE_DEAD[id])||!!(typeof PROBE!=="undefined"&&PROBE[id]&&!PROBE[id].ok);}catch(e){}
+  var trying=(id===tryingServer); /* v6.214: dim server retry par bhi spinner */
   return '<div class="uiRow'+(id===curServer&&!unavail?" sel":"")+(unavail?" unavail":"")+(trying?" trying":"")+'"'+(lane==="native"?' draggable="true"':"")+' data-uisrv="'+esc(id)+'"><span class="ck">'+(trying?'<span class="uiSpin" aria-label="Trying server"></span>':(id===curServer&&!unavail?CK:""))+'</span>'+USFLAG+
   '<span class="nm">'+esc(s.name)+'</span>'+(lane==="native"?'<span class="grip" aria-label="Drag to reorder">'+GRIP+'</span>':"")+'</div>';}).join("");}
  sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiQCol"><h4>QUALITY</h4><div class="uiList uiQList">'+qh+
@@ -8346,7 +8372,7 @@ if(origBuild){
   }
   if(setView==="source"){
    return serverOrder().map(function(id){var s=serverById(id);if(!s)return "";
-    var unavail=false;try{unavail=!!(typeof LANE_DEAD!=="undefined"&&LANE_DEAD[id])||!!(typeof PROBE!=="undefined"&&PROBE[id]&&!PROBE[id].ok&&!PROBE[id].unreachable);}catch(e){}
+    var unavail=false;try{unavail=!!(typeof LANE_DEAD!=="undefined"&&LANE_DEAD[id])||!!(typeof PROBE!=="undefined"&&PROBE[id]&&!PROBE[id].ok);}catch(e){}
     return '<button class="srow'+(unavail?" unavail":"")+'" data-srv="'+esc(id)+'"><span class="lb">'+esc(s.name)+'</span>'+
     (id===curServer&&!unavail?'<span class="vl">'+CK+'</span>':"")+'</button>';}).join("");
   }
@@ -8710,10 +8736,11 @@ document.addEventListener("click",cardTap,true);
 (function(){try{
 function isUnavail(id){try{
  if(typeof LANE_DEAD!=="undefined"&&LANE_DEAD[id])return true;
- if(typeof PROBE!=="undefined"&&PROBE[id]&&!PROBE[id].ok&&!PROBE[id].unreachable)return true;
+ if(typeof PROBE!=="undefined"&&PROBE[id]&&!PROBE[id].ok)return true;
 }catch(e){}return false;}
 function paint(){
  document.querySelectorAll("#uiQualSheet [data-uisrv]").forEach(function(r){
+  if(r.classList.contains("trying"))return; /* v6.214: spinner na mite */
   var u=isUnavail(r.getAttribute("data-uisrv"));
   r.classList.toggle("unavail",u);
   if(u){r.classList.remove("sel");var ck=r.querySelector(".ck");if(ck)ck.innerHTML="";}
