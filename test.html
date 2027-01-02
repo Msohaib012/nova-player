@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.229</title>
+<title>Nova Player — v6.224</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.229"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.224"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2126,7 +2126,7 @@ function sortProbeStreams(list){
     var uu = String(u || "");
     try { uu = decodeURIComponent(uu); } catch (e) {}
     if (/cdn=pl\b/i.test(uu)) return 0;
-    if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 1;
+    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
     if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
     return 3;
   };
@@ -2138,7 +2138,7 @@ function sortProbeStreams(list){
     if (uu.indexOf("blob:") === 0) return 0;
     try { uu = decodeURIComponent(uu); } catch (e) {}
     if (/\/v\/main\//i.test(uu)) return 1;
-    if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 2;
+    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
     if (/\/v\/4k\//i.test(uu)) return 3;
     return 4;
   };
@@ -3097,11 +3097,7 @@ function vidRelayUrl(u){
    playback hua (1080p, 22 audio, time aage badha). Is liye BigBang
    ke liye Netlify proxy sab se pehle, relay uske baad, direct aakhir me. */
 function vidNetlifyProxyUrl(u){
-  /* v6.226: purana Netlify bigbang-netlify-test 503 usage_exceeded par band
-     hai — naya account/site nova-bbproxy (host-aware Referer + playlist
-     rewrite, proven 200 masters/segments/BigBang). Saari bbRank references
-     bhi isi host par hain taake ranking sahi rahe. */
-  return "https://nova-bbproxy.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
+  return "https://bigbang-netlify-test.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
 }
 /* v6.175: Polaris ke liye Vercel edge proxy — upstream ko
    Referer: https://embed.vidrift.net/ bhejta hai (Polaris host ki asal
@@ -3270,84 +3266,10 @@ function boltResolveTargetUrl(){
   if (MEDIA_TYPE === "tv") u += "&season=" + MEDIA_SEASON + "&episode=" + MEDIA_EPISODE;
   return u;
 }
-/* v6.226 (2027-01-02, uska hukum: backup pehle, asal hal nikalo): vidbolt.pro
-   /api/resolve ab har egress se Cloudflare 403 hai (Netlify/Vercel/Worker/
-   Jina sab proven fail) aur VidLy /api/sources bhi proxies se 403 — lekin
-   Bolt ka asal backend VidLy Edge (orbit) wala hi hai: same rousav host,
-   same token p/NQ13J1uS6iGQ3aHpw_OnKh (20 titles par SAME proven), MM =
-   tmdb%100 padded (81/57/50...). Sirf NN shard (/d/NN/) title ke hisab se
-   badalta hai (01..18 samples mein, koi formula nahi mila). Hal: NN 01..20
-   parallel brute naye bbproxy se — sirf sahi NN 200 + #EXTM3U aata hai,
-   baqi 404 "Not Found" (sandbox proven: 969681 sirf NN=04, baqi 19 404;
-   proxy 200 transparent master + simp segments 200). Sirf movie ke liye;
-   TV par purana resolve rasta hi rehta hai. */
-async function boltEdgeFetchText(url, ms){
-  var c = new AbortController();
-  var t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 12000);
-  try {
-    var r = await fetch(url, { signal: c.signal, credentials: "omit", cache: "no-store" });
-    if (!r.ok) return null;
-    return await r.text();
-  } catch (e) { return null; }
-  finally { clearTimeout(t); }
-}
-async function probeBoltEdgeBrute(){
-  var tmdb = String(MEDIA_TMDB || "");
-  if (!/^\d+$/.test(tmdb)) return null;
-  var mm = ("0" + (parseInt(tmdb, 10) % 100)).slice(-2);
-  /* v6.228 TV bhi (uska hukum: "hmm theek karo wo bhi"): VidLy TV embed rasta
-     /tv/{tmdb}/{s}/{e} hai (chunk 540 eN function proven). Edge master TV par
-     /d/NN/tv/MM/{tmdb}/s{SS}/e{EE}/v/main/master.m3u8 — SS/EE hamesha 2-digit
-     padded (s01/e01; unpadded s1/e1 404 proven). NN TV par 19 (1399) aur 22
-     (94997) tak gaya hai is liye range 01..30 (movie 01..20 rehti hai).
-     Proven: 1399 s1e1 NN19 proxy 200 #EXTM3U 1328ms, NN18 404, 4K nahi. */
-  var isTv = MEDIA_TYPE === "tv";
-  var ss = ("0" + (parseInt(MEDIA_SEASON, 10) || 1)).slice(-2);
-  var ee = ("0" + (parseInt(MEDIA_EPISODE, 10) || 1)).slice(-2);
-  var maxN = isTv ? 30 : 20;
-  function cand(nn, kind){
-    var mid = isTv ? ("/tv/" + mm + "/" + tmdb + "/s" + ss + "/e" + ee) : ("/movies/" + mm + "/" + tmdb);
-    return "https://api.rousav.tech/p/NQ13J1uS6iGQ3aHpw_OnKh/d/" + nn + mid + "/v/" + kind + "/master.m3u8";
-  }
-  function tryOne(nn){
-    var u = cand(nn, "main");
-    return boltEdgeFetchText(vidNetlifyProxyUrl(u), 12000).then(function(t){
-      if (t && t.indexOf("#EXTM3U") === 0) return { nn: nn, url: u };
-      return null;
-    }).catch(function(){ return null; });
-  }
-  /* v6.227: 20 parallel requests browser me Netlify function ko thaka deti
-     hain (v6.226 tap: probeBoltEdgeBrute null 1174ms, jabke akela sahi NN06
-     200 340ms proven). Ab 4-4 ke batches, milte hi ruk jao — sirf ek hi NN
-     200 deta hai baqi 404, is liye batch ke andar Promise.any sahi hai. */
-  var found = null;
-  for (var b = 0; b < maxN && !found; b += 4) {
-    var jobs = [];
-    for (var i = b + 1; i <= Math.min(b + 4, maxN); i++) jobs.push(tryOne(("0" + i).slice(-2)));
-    try { found = await Promise.any(jobs); } catch (e) { found = null; }
-  }
-  if (!found) return null;
-  var list = [{ url: vidNetlifyProxyUrl(found.url), name: "[Multi-Audio]", quality: "1080p", format: "hls", subtitles: [] }];
-  try {
-    var u4 = cand(found.nn, "4k");
-    var t4 = await boltEdgeFetchText(vidNetlifyProxyUrl(u4), 10000);
-    if (t4 && t4.indexOf("#EXTM3U") === 0) list.push({ url: vidNetlifyProxyUrl(u4), name: "[Multi-Audio]", quality: "4K", format: "hls", subtitles: [] });
-  } catch (e) {}
-  return list;
-}
 async function probeBoltNetlify(){
   var dead = { ok: false, streams: [], unreachable: false };
   var unreach = { ok: false, streams: [], unreachable: true };
   try {
-    /* v6.226: pehle Edge brute rasta (proven). Sirf movie; fail ho to purana
-       resolve rasta backup — wo Cloudflare de to lane unreachable (retry). */
-    var edgeList = null;
-    try { edgeList = await probeBoltEdgeBrute(); } catch (e) { edgeList = null; }
-    if (edgeList && edgeList.length) {
-      var ev = await verifyStreamList(edgeList, 12000);
-      if (ev.verified) return { ok: true, streams: edgeList, raw: { edge: true } };
-      if (!ev.anyUnanswered) return dead;
-    }
     var ru = vidNetlifyProxyUrl(boltResolveTargetUrl());
     var res = await fetchJsonAbort(ru, 12000);
     if (!res.answered || !res.data) return unreach;
@@ -3409,7 +3331,7 @@ async function probeBoltNetlify(){
       if (uu.indexOf("blob:") === 0) return 0;
       try { uu = decodeURIComponent(uu); } catch (e) {}
       if (/\/v\/main\//i.test(uu)) return 1;
-      if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 2;
+      if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
       if (/\/v\/4k\//i.test(uu)) return 3;
       return 4;
     }
@@ -3544,7 +3466,7 @@ async function probeVidrift(provider){
       var bbRank = function(x){
         var uu = String((x && x.url) || "");
         if (/cdn=pl\b/i.test(decodeURIComponent(uu))) return 0;
-        if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 1;
+        if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
         if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
         return 3;
       };
@@ -5800,28 +5722,11 @@ function rewriteVelPlaylist(text, upstreamUrl, proxyBase){
     ln = lines[i].trim();
     if (!ln) { out.push(""); continue; }
     if (ln.charAt(0) === "#") {
-      var _ln2 = ln.replace(/URI="([^"]+)"/g, function(m, uri){
+      out.push(ln.replace(/URI="([^"]+)"/g, function(m, uri){
         try { abs = new URL(uri, upstreamUrl).href; } catch(e){ return m; }
         abs = abs.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
         return 'URI="' + proxyBase + '?url=' + encodeURIComponent(abs) + '"';
-      });
-      /* v6.229 (user screenshot: Velvet/Knight me kuch audio par sirf "Audio"/
-         "Audio 2" aata he): Velvet master ke AUDIO renditions me LANGUAGE
-         bilkul nahi hota (21 audio proven, sirf NAME hota he — sandbox +
-         browser). Phone par kuch tracks par hls.js NAME bhi khaali de deta
-         he to menu "Audio N" fallback par gir jata he. Hal: rewrite ke waqt
-         NAME se LANGUAGE code bana kar line me daal do — LANGUAGE ho to
-         hls.js track ko hamesha naam se pehchanta he (subs me LANGUAGE pehle
-         se hota he, is liye subs par koi farq nahi). Sirf AUDIO lines par,
-         NAME maujood ho aur LANGUAGE na ho tabhi. */
-      if (/^#EXT-X-MEDIA:/i.test(_ln2) && /TYPE=AUDIO/i.test(_ln2) && !/LANGUAGE=/i.test(_ln2)) {
-        var _nm = _ln2.match(/NAME="([^"]+)"/);
-        if (_nm && _nm[1]) {
-          var _code = velLangCodeFromName(_nm[1]);
-          if (_code) _ln2 = _ln2.replace(/,NAME=/, ',LANGUAGE="' + _code + '",NAME=');
-        }
-      }
-      out.push(_ln2);
+      }));
     } else {
       try { abs = new URL(ln, upstreamUrl).href; } catch(e){ out.push(ln); continue; }
       abs = abs.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
@@ -5829,23 +5734,6 @@ function rewriteVelPlaylist(text, upstreamUrl, proxyBase){
     }
   }
   return out.join("\n");
-}
-function velLangCodeFromName(name){
-  var n = String(name || "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
-  var map = {
-    english: "en", hindi: "hi", tamil: "ta", telugu: "te", kannada: "kn", malayalam: "ml",
-    spanish: "es", "spanish latin": "es", portuguese: "pt", "portuguese brazil": "pt",
-    german: "de", italian: "it", japanese: "ja", korean: "ko", french: "fr", russian: "ru",
-    arabic: "ar", turkish: "tr", polish: "pl", czech: "cs", hungarian: "hu", slovak: "sk",
-    filipino: "tl", thai: "th", dutch: "nl", indonesian: "id", danish: "da", greek: "el",
-    finnish: "fi", hebrew: "he", croatian: "hr", malay: "ms", norwegian: "no", romanian: "ro",
-    swedish: "sv", ukrainian: "uk", bengali: "bn", marathi: "mr", punjabi: "pa", urdu: "ur"
-  };
-  if (map[n]) return map[n];
-  var first = n.split(" ")[0];
-  if (map[first]) return map[first];
-  if (/^[a-z]{2,3}$/.test(n)) return n;
-  return "";
 }
 function makeVelLoader(state){
   var Base = Hls.DefaultConfig.loader;
@@ -8670,7 +8558,7 @@ svg[fill="none"] text{fill:#fff}
 (function(){try{
 var vw=document.getElementById("vw");
 if(vw)vw.addEventListener("click",function(e){
- if(typeof barsHidden!=="undefined"&&barsHidden&&!e.target.closest("#topbar,#botblock,#centerCtl,.popover,.drawer,.uiSheet,#launcher,#pausedOv")){
+ if(typeof barsHidden!=="undefined"&&barsHidden&&!e.target.closest("#topbar,#botblock,#centerCtl,.popover,.drawer,.uiSheet,#launcher,#pausedOv,#uiSubStyle,.uiHeadingBack,#settings,#setPop")){
   if(typeof openPopId!=="undefined"&&(openPopId||openDrawerId))return;
   if(typeof pokeBars==="function"){pokeBars();e.stopPropagation();}
  }
@@ -9213,6 +9101,67 @@ paintHeadingBack();
 /* v6.223 single-column page par left divider line nahi */
 .uiSheet.uiSingle .uiCols>.uiCol,#uiQualSheet.uiEmbedOnly .uiCols>.uiCol{border-left:0!important;padding-left:0!important;margin-left:0!important}
 </style>
+<!-- v6.224 Playback/Sleep heading back pakka + Subtitle style pehla click back -->
+<style>
+#setTitle.uiHeadingBack,#setPopTitle.uiHeadingBack{color:#fff!important}
+#setTitle .uiHeadingArrow,#setPopTitle .uiHeadingArrow{display:inline-flex!important;align-items:center;color:#fff!important;margin-right:8px}
+#setTitle .uiHeadingArrow svg,#setPopTitle .uiHeadingArrow svg{width:22px!important;height:22px!important;stroke:#fff!important;display:block}
+#settings.uiInner .drHead .tt h3>svg{display:none!important}
+</style>
+<script>
+(function(){try{
+var ARROW='<span class="uiHeadingArrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>';
+function inner(){return typeof setView==="string"&&setView!=="main";}
+function paintTitle(el){
+ if(!el)return;
+ if(inner()){
+  el.classList.add("uiHeadingBack");el.setAttribute("role","button");
+  el.setAttribute("tabindex","0");el.setAttribute("aria-label","Back");
+  if(!el.querySelector(":scope > .uiHeadingArrow"))el.insertAdjacentHTML("afterbegin",ARROW);
+ }else{
+  el.classList.remove("uiHeadingBack");
+  el.querySelectorAll(":scope > .uiHeadingArrow").forEach(function(a){a.remove();});
+ }
+}
+function paintAll(){
+ paintTitle(document.getElementById("setTitle"));
+ paintTitle(document.getElementById("setPopTitle"));
+ var d=document.getElementById("settings");if(d)d.classList.toggle("uiInner",inner());
+ var bh=document.querySelector("#uiSubStyle .box h3");
+ if(bh&&!bh.querySelector(":scope > .uiHeadingArrow")){
+  bh.classList.add("uiHeadingBack");bh.insertAdjacentHTML("afterbegin",ARROW);}
+}
+/* render ke foran baad arrow lagao, observer ka intezar nahi:
+   renderSettings title ka textContent badal kar arrow mita deta tha */
+if(typeof renderSettings==="function"&&!renderSettings.__v224){
+ var _rs=renderSettings;
+ renderSettings=function(){var r=_rs.apply(this,arguments);paintAll();return r;};
+ renderSettings.__v224=true;
+}
+if(typeof openSetPop==="function"&&!openSetPop.__v224){
+ var _op=openSetPop;
+ openSetPop=function(){var r=_op.apply(this,arguments);paintAll();return r;};
+ openSetPop.__v224=true;
+}
+function backAction(){
+ if(typeof setView==="string"&&setView.indexOf("pb-")===0){
+  try{setView="playback";openSec=null;renderSettings();}catch(e){}
+ }else if(window.openSettingsMain)window.openSettingsMain();
+ else try{setView="main";openSec=null;renderSettings();}catch(e){}
+}
+/* document capture: vw wala bars-reveal handler pehla click kha jata tha,
+   is liye Subtitle style me do baar click karna parta tha */
+document.addEventListener("click",function(e){
+ var t=e.target;if(!t.closest)return;
+ var sub=t.closest("#uiSubStyle .box h3");
+ if(sub){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  if(window.openSettingsMain)window.openSettingsMain();return;}
+ var head=t.closest("#setTitle,#setPopTitle");
+ if(head&&inner()){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();backAction();}
+},true);
+setInterval(paintAll,400);paintAll();
+}catch(err){try{console.error("v224 heading back",err);}catch(e){}}})();
+</script>
 </body>
 </html>
 
