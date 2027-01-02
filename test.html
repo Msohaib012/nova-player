@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.224</title>
+<title>Nova Player — v6.225</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.224"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.225"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -9101,7 +9101,7 @@ paintHeadingBack();
 /* v6.223 single-column page par left divider line nahi */
 .uiSheet.uiSingle .uiCols>.uiCol,#uiQualSheet.uiEmbedOnly .uiCols>.uiCol{border-left:0!important;padding-left:0!important;margin-left:0!important}
 </style>
-<!-- v6.224 Playback/Sleep heading back pakka + Subtitle style pehla click back -->
+<!-- v6.225 Playback/Sleep heading back pakka + Subtitle style pehla click back -->
 <style>
 #setTitle.uiHeadingBack,#setPopTitle.uiHeadingBack{color:#fff!important}
 #setTitle .uiHeadingArrow,#setPopTitle .uiHeadingArrow{display:inline-flex!important;align-items:center;color:#fff!important;margin-right:8px}
@@ -9161,6 +9161,72 @@ document.addEventListener("click",function(e){
 },true);
 setInterval(paintAll,400);paintAll();
 }catch(err){try{console.error("v224 heading back",err);}catch(e){}}})();
+</script>
+<!-- v6.225 drag dots touch: pakarte hi instant drag, hold nahi -->
+<style>
+#uiQualSheet .uiRow .grip{touch-action:none!important;padding:14px 10px!important;margin:-14px -6px -14px 0;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#uiQualSheet .uiRow.uiDragging{opacity:.85;background:#2a2a2a;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);position:relative;z-index:5}
+body.uiDragLock{overflow:hidden!important}
+</style>
+<script>
+(function(){try{
+var drag=null;
+function saveOrder(list){
+ var ids=[].map.call(list.querySelectorAll("[data-uisrv]"),function(r){return r.getAttribute("data-uisrv");});
+ var nativeIds=ids.filter(function(id){var s=(typeof serverById==="function")?serverById(id):null;return s&&s.lane==="native";});
+ var order=(typeof serverOrder==="function")?serverOrder():ids;
+ var gi=0,merged=order.map(function(id){
+  var s=(typeof serverById==="function")?serverById(id):null;
+  return (s&&s.lane==="native"&&nativeIds[gi])?nativeIds[gi++]:id;});
+ try{localStorage.setItem("novaUiServerOrder",JSON.stringify(merged));}catch(e){}
+}
+document.addEventListener("pointerdown",function(e){
+ var grip=e.target.closest&&e.target.closest("#uiQualSheet .uiRow .grip");
+ if(!grip)return;
+ var row=grip.closest("[data-uisrv]");if(!row)return;
+ var list=row.closest(".uiSrvList");if(!list)return;
+ e.preventDefault();e.stopPropagation();
+ drag={row:row,list:list,id:e.pointerId,moved:false};
+ row.classList.add("uiDragging");document.body.classList.add("uiDragLock");
+ try{grip.setPointerCapture(e.pointerId);}catch(err){}
+},true);
+document.addEventListener("pointermove",function(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ e.preventDefault();drag.moved=true;
+ var list=drag.list,row=drag.row,y=e.clientY;
+ /* kinare par list khud scroll ho */
+ var lr=list.getBoundingClientRect();
+ if(y<lr.top+44)list.scrollTop-=12;
+ else if(y>lr.bottom-44)list.scrollTop+=12;
+ var rows=[].slice.call(list.querySelectorAll("[data-uisrv]"));
+ var head=list.querySelector(".uiEmbedHead");
+ for(var i=0;i<rows.length;i++){
+  var r=rows[i];if(r===row)continue;
+  var s=(typeof serverById==="function")?serverById(r.getAttribute("data-uisrv")):null;
+  if(s&&s.lane!=="native")continue; /* embed ke andar nahi ghusna */
+  var rect=r.getBoundingClientRect(),mid=rect.top+rect.height/2;
+  if(y<mid&&row.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING){
+   list.insertBefore(row,r);break;}
+  if(y>mid&&row.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_PRECEDING){
+   var next=r.nextSibling;
+   if(head&&next===head)list.insertBefore(row,head);
+   else list.insertBefore(row,next);
+   break;}
+ }
+},{passive:false,capture:true});
+function endDrag(e){
+ if(!drag||(e.pointerId!==undefined&&e.pointerId!==drag.id))return;
+ drag.row.classList.remove("uiDragging");
+ document.body.classList.remove("uiDragLock");
+ saveOrder(drag.list);
+ drag=null;
+}
+document.addEventListener("pointerup",endDrag,true);
+document.addEventListener("pointercancel",endDrag,true);
+document.addEventListener("contextmenu",function(e){
+ if(e.target.closest&&e.target.closest("#uiQualSheet .grip"))e.preventDefault();
+},true);
+}catch(err){try{console.error("touch drag",err);}catch(e){}}})();
 </script>
 </body>
 </html>
