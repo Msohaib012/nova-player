@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.225</title>
+<title>Nova Player — v6.223</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.225"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.223"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2126,7 +2126,7 @@ function sortProbeStreams(list){
     var uu = String(u || "");
     try { uu = decodeURIComponent(uu); } catch (e) {}
     if (/cdn=pl\b/i.test(uu)) return 0;
-    if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 1;
+    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
     if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
     return 3;
   };
@@ -2138,7 +2138,7 @@ function sortProbeStreams(list){
     if (uu.indexOf("blob:") === 0) return 0;
     try { uu = decodeURIComponent(uu); } catch (e) {}
     if (/\/v\/main\//i.test(uu)) return 1;
-    if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 2;
+    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
     if (/\/v\/4k\//i.test(uu)) return 3;
     return 4;
   };
@@ -3097,7 +3097,7 @@ function vidRelayUrl(u){
    playback hua (1080p, 22 audio, time aage badha). Is liye BigBang
    ke liye Netlify proxy sab se pehle, relay uske baad, direct aakhir me. */
 function vidNetlifyProxyUrl(u){
-  return "https://nova-bbproxy.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
+  return "https://bigbang-netlify-test.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
 }
 /* v6.175: Polaris ke liye Vercel edge proxy — upstream ko
    Referer: https://embed.vidrift.net/ bhejta hai (Polaris host ki asal
@@ -3266,107 +3266,10 @@ function boltResolveTargetUrl(){
   if (MEDIA_TYPE === "tv") u += "&season=" + MEDIA_SEASON + "&episode=" + MEDIA_EPISODE;
   return u;
 }
-/* v6.223 (2027-01-02, uska hukum: "Bolt aur Vidrift BigBang nahi chal rahe,
-   Netlify limit full, backup pehle lo, Vercel/Cloudflare try karo, na chale
-   to naya Netlify account dunga"): purana Netlify bbproxy 503 usage_exceeded
-   par gaya aur vidbolt.pro/api/resolve ab har jagah Cloudflare challenge
-   deta hai (Vercel, Cloudflare, Jina, naya Netlify sab proven fail). Hal:
-   Bolt ka asal backend wahi hai jo VidLy (Strasbourg) ke Edge (orbit) server
-   ka hai — same /d/NN/movies/MM/{tmdb}/v/main|4k/master.m3u8 path, 12 audio.
-   VidLy embed page se fresh token (har load par naya, "token":"...") le kar
-   /api/sources?kind&provider=orbit&t&tmdb ka jawab v1. sealed payload aata
-   hai — custom XOR cipher (key "vY7#qL2!mZ9@wK4$", chunk 540 tj) ka JS port
-   neeche hai, Python se proven decrypt. Streams seedha naye Netlify proxy
-   (nova-bbproxy) se jate hain — proxy host ke hisab se sahi Referer bhejta
-   hai (rousav -> vidly.pro, darkbright -> embed.vidrift.net) aur playlists
-   ke andar ke URLs bhi proxy mein rewrite karta hai. Agar Edge fail ho to
-   purana resolve rasta backup mein try hota hai. */
-function vidlyDecryptPayload(raw){
-  try {
-    var s = String(raw || "").trim();
-    if (s.indexOf("v1.") === 0) s = s.slice(3);
-    while (s.length % 4) s += "=";
-    var bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-    var data = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
-    if (data.length < 13) return null;
-    var seed = data.subarray(0, 12), ct = data.subarray(12);
-    var tb = "vY7#qL2!mZ9@wK4$";
-    var st = [];
-    for (var k = 0; k < 4; k++) {
-      var x = (0x811c9dc5 ^ ((0x9e3779b9 * k) >>> 0)) >>> 0;
-      for (var c = 0; c < tb.length; c++) x = Math.imul(x ^ tb.charCodeAt(c), 0x1000193) >>> 0;
-      for (var b = 0; b < seed.length; b++) x = Math.imul(x ^ seed[b], 0x1000193) >>> 0;
-      st.push(x | 0);
-    }
-    var n = st[0], ss = st[1], l = st[2], a = st[3], r = 0;
-    var out = new Uint8Array(ct.length);
-    for (var t = 0; t < ct.length; t++) {
-      if ((t & 3) === 0) {
-        var e = (n + ss) | 0;
-        n = (ss ^ (ss >> 9)) | 0;
-        ss = (l + ((l << 3) | 0)) | 0;
-        var rot = (((l << 21) | 0) | (l >>> 11)) | 0;
-        a = (a + 1) | 0; e = (e + a) | 0; l = (rot + e) | 0; r = e;
-      }
-      out[t] = ct[t] ^ ((r >>> ((3 & t) * 8)) & 255);
-    }
-    return JSON.parse(new TextDecoder().decode(out));
-  } catch (e) { return null; }
-}
-async function vidlyFetchText(url, ms){
-  var c = new AbortController();
-  var t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 12000);
-  try {
-    var r = await fetch(url, { signal: c.signal, credentials: "omit", cache: "no-store" });
-    if (!r.ok) return null;
-    return await r.text();
-  } catch (e) { return null; }
-  finally { clearTimeout(t); }
-}
-async function probeBoltEdge(){
-  var kindPath = MEDIA_TYPE === "tv" ? ("tv/" + MEDIA_TMDB) : ("movie/" + MEDIA_TMDB);
-  var pageUrl = "https://vidly.pro/" + kindPath + "?color=ffffff&autoplay=1";
-  /* v6.224: VidLy page/sources browser se CORS band hain (direct Failed to
-     fetch proven) — dono naye Netlify proxy se jate hain (proxy vidly.pro
-     host ko apna Referer bhejta hai, page 200 proven). Direct bhi try hota
-     hai pehle, fail ho to proxy. */
-  var html = await vidlyFetchText(pageUrl, 8000);
-  if (!html) html = await vidlyFetchText(vidNetlifyProxyUrl(pageUrl), 15000);
-  if (!html) return null;
-  var m = html.match(/token\\":\\"([A-Za-z0-9_.\-]{8,120})\\"/) || html.match(/"token"\s*:\s*"([^"]{8,120})"/) || html.match(/([a-z0-9]{5,}\.[A-Za-z0-9_\-]{20,})/);
-  if (!m) return null;
-  var tok = m[1];
-  var qs = "kind=" + MEDIA_TYPE + "&provider=orbit&t=" + encodeURIComponent(tok) + "&tmdb=" + MEDIA_TMDB;
-  if (MEDIA_TYPE === "tv") qs += "&season=" + MEDIA_SEASON + "&episode=" + MEDIA_EPISODE;
-  var srcUrl = "https://vidly.pro/api/sources?" + qs;
-  var raw = await vidlyFetchText(srcUrl, 8000);
-  if (!raw) raw = await vidlyFetchText(vidNetlifyProxyUrl(srcUrl), 15000);
-  if (!raw) return null;
-  var dec = vidlyDecryptPayload(raw);
-  if (!dec || !dec.streams || !dec.streams.length) return null;
-  var list = [];
-  dec.streams.forEach(function(s){
-    if (!s || !s.url || s.type !== "hls") return;
-    var q = s.quality || (s.qualities && s.qualities.length ? s.qualities.join("/") : "Auto");
-    list.push({ url: vidNetlifyProxyUrl(s.url), name: "[Multi-Audio]", quality: String(q), format: "hls", subtitles: [] });
-  });
-  return list.length ? list : null;
-}
 async function probeBoltNetlify(){
   var dead = { ok: false, streams: [], unreachable: false };
   var unreach = { ok: false, streams: [], unreachable: true };
   try {
-    /* v6.223: pehle VidLy Edge rasta (proven 200 + playing). Fail ho to
-       purana vidbolt resolve rasta backup — agar wo bhi Cloudflare de to
-       lane unreachable (retry hoga), dead nahi. */
-    var edgeList = null;
-    try { edgeList = await probeBoltEdge(); } catch (e) { edgeList = null; }
-    if (edgeList && edgeList.length) {
-      var ev = await verifyStreamList(edgeList, 12000);
-      if (ev.verified) return { ok: true, streams: edgeList, raw: { edge: true } };
-      if (!ev.anyUnanswered) return dead;
-    }
     var ru = vidNetlifyProxyUrl(boltResolveTargetUrl());
     var res = await fetchJsonAbort(ru, 12000);
     if (!res.answered || !res.data) return unreach;
@@ -3428,7 +3331,7 @@ async function probeBoltNetlify(){
       if (uu.indexOf("blob:") === 0) return 0;
       try { uu = decodeURIComponent(uu); } catch (e) {}
       if (/\/v\/main\//i.test(uu)) return 1;
-      if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 2;
+      if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
       if (/\/v\/4k\//i.test(uu)) return 3;
       return 4;
     }
@@ -3563,7 +3466,7 @@ async function probeVidrift(provider){
       var bbRank = function(x){
         var uu = String((x && x.url) || "");
         if (/cdn=pl\b/i.test(decodeURIComponent(uu))) return 0;
-        if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 1;
+        if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
         if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
         return 3;
       };
@@ -8330,7 +8233,7 @@ function showSheet(el){
   setTimeout(function(){restoreSheetScroll(sh);},70);}}
 function hideSheets(){saveSheetScroll(openSheet);openSheet=null;
  [sheetAudio,sheetQual].forEach(function(s){s.classList.remove("open");});}
-window.__novaHideSheets=hideSheets; /* v6.222 heading-back sahi band kare, toggle state na bigde */
+window.__novaHideSheets=hideSheets; /* v6.223 heading-back sahi band kare, toggle state na bigde */
 
 function renderAudioSheetUI(){
  /* v6.220: khuli sheet refresh par scroll wahin rahe, top par na jaye */
@@ -8704,7 +8607,7 @@ document.addEventListener("click",function(e){
         :(a==="audio"||a==="subs")?document.getElementById("btnCcTop"):null;
  if(!btn)return;
  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
- window.__novaCardMode=a;window.__novaCardModeAt=Date.now(); /* v6.222: single-page mode card click se hi pakka */
+ window.__novaCardMode=a;window.__novaCardModeAt=Date.now(); /* v6.223: single-page mode card click se hi pakka */
  btn.click();
 },true);
 /* embed rows: not draggable (grip hidden by CSS, remove drag behaviour) */
@@ -8933,7 +8836,7 @@ var BACK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" 
 function mkBack(fn){var b=document.createElement("button");b.className="uiBackRow";b.innerHTML=BACK;
  b.setAttribute("aria-label","Back to settings");
  b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();fn();});return b;}
-function paintSheetBack(){return; /* v6.222: heading-back neeche wale block me hai */}
+function paintSheetBack(){return; /* v6.223: heading-back neeche wale block me hai */}
 new MutationObserver(paintSheetBack).observe(document.body,{childList:true,subtree:true});
 setInterval(paintSheetBack,800);paintSheetBack();
 
@@ -9097,7 +9000,7 @@ sync();
 @media (orientation:landscape) and (max-height:500px){#vw.embed #topbar{height:46px;min-height:46px;padding:2px 10px}#vw.embed #topbar .ttblock h1{font-size:13px;line-height:16px}#vw.embed #frm{top:46px;height:calc(100% - 46px)}}
 </style>
 
-<!-- v6.222 settings inner pages: heading hi back button, arrow heading ke saath -->
+<!-- v6.223 settings inner pages: heading hi back button, arrow heading ke saath -->
 <style>
 #setBack,#setPopBack{display:none!important}
 .uiHeadingBack{cursor:pointer!important;-webkit-tap-highlight-color:transparent;min-height:44px;padding:10px 16px 10px 2px;margin:-10px 0;box-sizing:border-box}
@@ -9194,6 +9097,10 @@ setInterval(paintHeadingBack,700);
 paintHeadingBack();
 }catch(err){try{console.error("heading back",err);}catch(e){}}})();
 </script>
+<style>
+/* v6.223 single-column page par left divider line nahi */
+.uiSheet.uiSingle .uiCols>.uiCol,#uiQualSheet.uiEmbedOnly .uiCols>.uiCol{border-left:0!important;padding-left:0!important;margin-left:0!important}
+</style>
 </body>
 </html>
 
