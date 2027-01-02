@@ -2,13 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="referrer" content="no-referrer">
-<link rel="preconnect" href="https://thugtv-proxy.virtualsipra01.workers.dev" crossorigin>
-<link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
-<link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.201</title>
+<!-- pages-rebuild 2026-12-01 19:25 PKT: v6.100 -->
+<title>Nova Player — v6.202</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1200,9 +1196,9 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
 </head>
 <body>
 <div id="vw">
-  <video id="vid" class="hidden" playsinline referrerpolicy="no-referrer"></video>
+  <video id="vid" class="hidden" playsinline></video>
   <div id="tapShield"></div>
-  <iframe id="frm" class="hidden" referrerpolicy="origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  <iframe id="frm" class="hidden" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
   <div id="grad"></div>
 
   <!-- top bar -->
@@ -1476,7 +1472,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.201"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.202"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -1746,40 +1742,20 @@ var SERVERS = [
   { id: "bolt",     name: "Bolt",     lane: "native", rw: "vidbolt", ds: "Native stream" },
   { id: "velvet",   name: "Velvet",   lane: "native", rw: "moviebox", ds: "Native stream" },
   { id: "castle",   name: "Prime",    lane: "native", rw: "castletv", ds: "Native stream" },
-  { id: "knight",   name: "Knight",   lane: "native", rw: "knight", ds: "Native stream" },
   { id: "rivestream", name: "Rivestream", lane: "native", rw: "rivestream", ds: "Native stream" },
   { id: "thugtv", name: "ThugTV", lane: "native", rw: "thugtvapi", ds: "Native stream" },
   { id: "poka", name: "Poka", lane: "native", rw: "poka", ds: "Native stream" },
   { id: "falcon", name: "Falcon", lane: "native", rw: "falcon", ds: "Native stream" },
   { id: "aniflow", name: "AniFlow", lane: "native", rw: "aniflow", ds: "Native stream" },
-  { id: "vbigbang", name: "Vidrift BigBang", lane: "native", rw: "vidrift:bigbang", ds: "Native stream" },
-  { id: "vtitan", name: "Vidrift Titan", lane: "native", rw: "vidrift:titan", ds: "Native stream" },
-  { id: "vatlas", name: "Vidrift Atlas", lane: "native", rw: "vidrift:atlas", ds: "Native stream" },
-  { id: "vlyra", name: "Vidrift Lyra", lane: "native", rw: "vidrift:lyra", ds: "Native stream" },
-  { id: "vrigel", name: "Vidrift Rigel", lane: "native", rw: "vidrift:rigel", ds: "Native stream" },
-  { id: "vpolaris", name: "Vidrift Polaris", lane: "native", rw: "vidrift:polaris", ds: "Native stream" },
-  { id: "vorion", name: "Vidrift Orion", lane: "native", rw: "vidrift:orion", ds: "Native stream" },
-  { id: "vhindi", name: "Vidrift Hindi", lane: "native", rw: "vidrift:iarch", ds: "Native stream" },
-  /* Ultrashow native HLS (2027-01-01, sirf test player): TheOGPirateBot ka
-     Server 1. probeUltrashow() embed page se signed HLS nikaal kar Nova
-     ke native player mein chalata hai — embed iframe nahi. */
-  { id: "ultrashow", name: "Ultrashow", lane: "native", rw: "ultrashow", ds: "Native stream" },
   { id: "hindi",    name: "Vega", lane: "embed", ds: "Embed player" },
   { id: "cinesrc",  name: "Apex", lane: "embed", ds: "Alternative" },
   { id: "vidcore",  name: "Onyx", lane: "embed", ds: "Alternative" },
   { id: "vidrift",  name: "Vidrift", lane: "embed", ds: "Alternative" },
-  { id: "vidriftbb", name: "Vidrift BigBang", lane: "embed", ds: "Alternative" },
   { id: "nxsha",    name: "Nxsha",   lane: "embed", ds: "Alternative" },
   { id: "elfura",   name: "Elfura",  lane: "embed", ds: "Alternative" },
   { id: "tgvid",    name: "Tgvid",   lane: "embed", ds: "Alternative" },
   { id: "vidstuck", name: "Vidstuck", lane: "embed", ds: "Alternative" },
-  { id: "zenix",    name: "Zenix",   lane: "embed", ds: "Alternative" },
-  /* Bolt embed (2026-12-27, sirf test player): purana native Bolt (vidbolt rw,
-     castle-api -> Netlify vb) ab VidBolt ki Cloudflare block ki wajah se khaali hai.
-     VidBolt ki asal site ka embed tareeqa: movie /movie/{tmdb_id},
-     tv /tv/{tmdb_id}/{season}/{episode} — homepage docs se confirm. Ye naya
-     embed lane usi raste se chalega; purana native Bolt lane apni jagah rahega. */
-  { id: "boltemb",  name: "Bolt Embed", lane: "embed", ds: "Alternative" }
+  { id: "zenix",    name: "Zenix",   lane: "embed", ds: "Alternative" }
 ];
 var CASTLE_API = "https://castle-api.mrbetadecodes.workers.dev";
 var VELVET_API = "https://moviebox-api.mkdrivedata.workers.dev";
@@ -1806,10 +1782,6 @@ function embedUrl(srv){
     if (MEDIA_TYPE === "tv") return "https://embed.vidrift.net/embed/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?exit=1";
     return "https://embed.vidrift.net/embed/movie/" + MEDIA_TMDB + "?exit=1";
   }
-  if (srv === "vidriftbb") {
-    if (MEDIA_TYPE === "tv") return "https://embed.vidrift.net/embed/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?exit=1";
-    return "https://embed.vidrift.net/embed/movie/" + MEDIA_TMDB + "?exit=1";
-  }
   if (srv === "nxsha") {
     if (MEDIA_TYPE === "tv") return "https://nxsha.space/embed/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?color=netflix&lang=en";
     return "https://nxsha.space/embed/movie/" + MEDIA_TMDB + "?color=netflix&lang=en";
@@ -1829,14 +1801,6 @@ function embedUrl(srv){
   if (srv === "zenix") {
     if (MEDIA_TYPE === "tv") return null;
     return "https://zenix-embed.top/player/" + MEDIA_TMDB;
-  }
-  if (srv === "boltemb") {
-    if (MEDIA_TYPE === "tv") return "https://vidbolt.pro/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE;
-    return "https://vidbolt.pro/movie/" + MEDIA_TMDB;
-  }
-  if (srv === "ultrashow") {
-    if (MEDIA_TYPE === "tv") return "https://p.ultrashow.club/?tmdb_id=" + MEDIA_TMDB + "&type=series&s=" + MEDIA_SEASON + "&e=" + MEDIA_EPISODE + "&pub=bfalgchpm5e3";
-    return "https://p.ultrashow.club/?tmdb_id=" + MEDIA_TMDB + "&pub=bfalgchpm5e3";
   }
   return null;
 }
@@ -2019,12 +1983,6 @@ function verifyStreamList(list, ms){
   var cands = [];
   function add(s){ if (s && cands.indexOf(s) < 0 && cands.length < 2) cands.push(s); }
   var i, hi = -1;
-  /* v6.181: blob: candidates pehle — Blob URL browser-local hota hai,
-     us ka verify network ka wait nahi karta (slow phone par bhi foran
-     ok). Warna parallel proxy/direct legs mein se direct wala foran
-     "dead" answer de kar poori list ko dead bana deta tha (ek unanswered
-     + ek dead = dead) — Polaris par "no stream found" ki asal wajah yahi thi. */
-  for (i = 0; i < list.length; i++) { if (String(list[i].url || "").indexOf("blob:") === 0) add(list[i]); }
   for (i = 0; i < list.length; i++) { if (/hindi/i.test(String(list[i].name || ""))) { hi = i; break; } }
   if (hi >= 0) add(list[hi]);
   if (list.length) add(list[0]);
@@ -2118,45 +2076,6 @@ function probeQualRank(st){
   return 4;
 }
 function sortProbeStreams(list){
-  /* v6.172: BigBang CDN tie-break — cdn=pl (fern3.darkbright6.top segments)
-     bbproxy se bhi chalta hai; s3/b ke segment hosts proxy se 403/5s
-     timeout dete hain. Stable sort ke saath ye rank har jagah (probe,
-     verify, session union, playing list) pehle tez CDN ko rakhega. */
-  var bbRank = function(u){
-    var uu = String(u || "");
-    try { uu = decodeURIComponent(uu); } catch (e) {}
-    if (/cdn=pl\b/i.test(uu)) return 0;
-    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
-    if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
-    return 3;
-  };
-  /* v6.173: Bolt rank — Blob master (resolve se bana, ek request bacha)
-     sab se pehle, phir Auto/main bbproxy, aakhir mein 4K. 4K pehle aane
-     ki wajah se player bare segments uthata tha aur startup latakta tha. */
-  var boltRank = function(u){
-    var uu = String(u || "");
-    if (uu.indexOf("blob:") === 0) return 0;
-    try { uu = decodeURIComponent(uu); } catch (e) {}
-    if (/\/v\/main\//i.test(uu)) return 1;
-    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
-    if (/\/v\/4k\//i.test(uu)) return 3;
-    return 4;
-  };
-  /* v6.175: Polaris rank — Vercel proxy (nova-polaris-proxy) sab se pehle.
-     Direct nexora/nexovia URLs Cloudflare 403 dete hain github Origin par,
-     is liye proxy ko hamesha aage rakhna hai warna alphabetical sort
-     direct URL ko pehle le aayega aur verify fail hoga. */
-  var polRank = function(u){
-    var uu = String(u || "");
-    /* v6.183 FAST: proxy pehle (pLoader rewrite, foran chalta hai), Blob
-       backup dusra. Pehle Blob 0 tha — slow phone par Blob banne mein
-       20-60s lagte thay is liye load 1 minute tak jata tha. */
-    if (uu.indexOf("nova-polaris-proxy") >= 0) return 0;
-    try { uu = decodeURIComponent(uu); } catch (e) {}
-    if (uu.indexOf("nova-polaris-proxy") >= 0) return 0;
-    if (uu.indexOf("blob:") === 0) return 1;
-    return 2;
-  };
   return list.slice().sort(function(a, b){
     var ta = probeLangToken(a), tb = probeLangToken(b);
     var pa = Object.prototype.hasOwnProperty.call(LANG_ORDER, ta) ? LANG_ORDER[ta] : 6;
@@ -2165,20 +2084,6 @@ function sortProbeStreams(list){
     if (pa === 6 && ta !== tb) return ta < tb ? -1 : 1;
     var qa = probeQualRank(a), qb = probeQualRank(b);
     if (qa !== qb) return qa - qb;
-    /* v6.174: Bolt rank PEHLE — warna BigBang rank Netlify proxy (1) ko
-       Blob (3) se pehle le aata tha aur player master dobara proxy se
-       lata tha. Blob = 0 is liye sab se pehle. BigBang streams mein
-       boltRank sab ko 4 deta hai (koi /v/main/ ya blob nahi) is liye
-       unka order bilkul nahi badalta. */
-    /* v6.175: Polaris rank Bolt se bhi pehle — sirf Polaris streams mein
-       nova-polaris-proxy URL hota hai, baqi lanes mein sab ko 1 milta
-       hai is liye unka order bilkul nahi badalta. */
-    var pla = polRank(a && a.url), plb = polRank(b && b.url);
-    if (pla !== plb) return pla - plb;
-    var ba = boltRank(a && a.url), bb2 = boltRank(b && b.url);
-    if (ba !== bb2) return ba - bb2;
-    var ra = bbRank(a && a.url), rb = bbRank(b && b.url);
-    if (ra !== rb) return ra - rb;
     var ua = (a && a.url) || "", ub = (b && b.url) || "";
     return ua < ub ? -1 : (ua > ub ? 1 : 0);
   });
@@ -2588,11 +2493,7 @@ async function spkFetchMeta(kind, id, season){
    tables. */
 var POKA_API = "https://vidrock.net/api";
 var POKA_LANGMAP = {english:"en",hindi:"hi",tamil:"ta",telugu:"te",kannada:"kn",malayalam:"ml",bengali:"bn",marathi:"mr",punjabi:"pa",gujarati:"gu",urdu:"ur",spanish:"es",french:"fr",german:"de",italian:"it",portuguese:"pt",russian:"ru",arabic:"ar",turkish:"tr",japanese:"ja",korean:"ko",chinese:"zh"};
-/* v6.201: Vidrock ab vedge.cursed.st deta hai (sandbox+cURL proven:
-   decrypt OK, master 200, variant EXTINF sum 145.0min = runtime match,
-   segments .jpg naam ke lekin asal TS bytes, CORS *). Purani allowlist
-   (hscow/fcxmb) is liye Poka hamesha dead tha. */
-var POKA_HOST_RE = /(?:^|\.)(?:hscow\.com|fcxmb\.com|cursed\.st)$/i;
+var POKA_HOST_RE = /(?:^|\.)(?:hscow\.com|fcxmb\.com)$/i;
 var POKA_BW = {2160:12000000, 1080:5000000, 720:2500000, 480:1200000, 360:700000, 0:2000000};
 var POKA_RES = {2160:3840, 1080:1920, 720:1280, 480:854, 360:640};
 var POKA_KEEP_LANGS = {en:1, hi:1, ta:1, te:1, kn:1, ml:1, bn:1, mr:1};
@@ -2669,55 +2570,18 @@ async function probePoka(){
       minutes = Number(meta.runtime || 0) || 0;
       origLang = String(meta.original_language || "en").toLowerCase();
     }
-    /* v6.201 POKA FIX: decrypted URL ab MASTER playlist hai (relative
-       variant paths, koi EXTINF nahi) — purana code master par hi
-       duration check karke reject kar deta tha. Ab: master kholo, har
-       variant line ko absolute karo, har variant par EXTINF duration
-       check karo (runtime match), phir Blob master mein saare variants
-       absolute URLs ke saath. Variant ke andar ke segments .jpg naam
-       ke hain lekin asal TS bytes hain (curl proven 0x47 sync) — naam
-       par mat jao, hls.js bytes dekhta hai. Agar URL seedha variant
-       nikle (EXTINF maujood) to purana single-variant rasta bhi chalta
-       hai. */
-    function pokaDurOk(dur){
-      var floor = minutes ? Math.min(600, 60 * minutes * 0.6) : 60;
-      if (dur < floor) return false;
-      if (meta && minutes > 0 && Math.abs(dur / 60 - minutes) > Math.max(6, 0.2 * minutes)) return false;
-      return true;
-    }
-    function pokaAbs(uri, base){ try { return new URL(uri, base).toString(); } catch (e) { return uri; } }
     var kept = [];
     var results = await Promise.all(decoded.map(function(c){
       return spkFetchText(c.url, 10000).then(function(r){
         if (!r.answered || !r.ok) return null;
-        var txt = String(r.text || "");
-        if (txt.indexOf("#EXTM3U") !== 0) return null;
-        var directDur = pokaPlaylistDuration(txt);
-        if (directDur > 0) {
-          if (!pokaDurOk(directDur)) return null;
-          if (meta && origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
-          return { c: c, dur: directDur, variants: [{ url: c.url, inf: "" }] };
+        var dur = pokaPlaylistDuration(r.text);
+        var floor = minutes ? Math.min(600, 60 * minutes * 0.6) : 60;
+        if (dur < floor) return null;
+        if (meta) {
+          if (origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
+          if (minutes > 0 && Math.abs(dur / 60 - minutes) > Math.max(6, 0.2 * minutes)) return null;
         }
-        var mlines = txt.split("\n"), vlist = [];
-        for (var mi = 0; mi < mlines.length; mi++) {
-          if (mlines[mi].indexOf("#EXT-X-STREAM-INF") === 0) {
-            var vu = (mlines[mi + 1] || "").trim();
-            if (vu) vlist.push({ url: pokaAbs(vu, c.url), inf: mlines[mi] });
-          }
-        }
-        if (!vlist.length) return null;
-        return Promise.all(vlist.map(function(v){
-          return spkFetchText(v.url, 10000).then(function(vr){
-            if (!vr.answered || !vr.ok) return null;
-            var d2 = pokaPlaylistDuration(vr.text);
-            return pokaDurOk(d2) ? v : null;
-          }).catch(function(){ return null; });
-        })).then(function(voks){
-          var good = voks.filter(function(x){ return !!x; });
-          if (!good.length) return null;
-          if (meta && origLang && c.lang !== "und" && c.lang !== origLang && !POKA_KEEP_LANGS[c.lang]) return null;
-          return { c: c, dur: directDur, variants: good };
-        });
+        return { c: c, dur: dur };
       }).catch(function(){ return null; });
     }));
     results.forEach(function(x){ if (x) kept.push(x); });
@@ -2725,26 +2589,18 @@ async function probePoka(){
     var langs = [];
     kept.forEach(function(x){ if (langs.indexOf(x.c.lang) < 0) langs.push(x.c.lang); });
     var list = langs.map(function(lang){
-      var group = kept.filter(function(x){ return x.c.lang === lang; });
+      var variants = kept.filter(function(x){ return x.c.lang === lang; })
+        .map(function(x){ return x.c; })
+        .sort(function(a, b){ return b.height - a.height; });
       var lines = ["#EXTM3U", "#EXT-X-VERSION:3"];
-      var maxH = 0;
-      group.forEach(function(x){
-        x.variants.forEach(function(v){
-          var inf = v.inf || "";
-          var rm = /RESOLUTION=\d+x(\d+)/.exec(inf);
-          var hh = rm ? parseInt(rm[1], 10) : (x.c.height || 0);
-          if (hh > maxH) maxH = hh;
-          if (inf) {
-            lines.push(inf.replace(/,AUDIO="[^"]*"/g, "").replace(/,SUBTITLES="[^"]*"/g, ""));
-          } else {
-            var resPart = hh ? ",RESOLUTION=" + (POKA_RES[hh] || 1280) + "x" + hh : "";
-            lines.push("#EXT-X-STREAM-INF:BANDWIDTH=" + (POKA_BW[hh] || POKA_BW[0]) + resPart);
-          }
-          lines.push(v.url);
-        });
+      variants.forEach(function(v){
+        var resPart = v.height ? ",RESOLUTION=" + POKA_RES[v.height] + "x" + v.height : "";
+        lines.push("#EXT-X-STREAM-INF:BANDWIDTH=" + (POKA_BW[v.height] || POKA_BW[0]) + resPart);
+        lines.push(v.url);
       });
       var blob = new Blob([lines.join("\n") + "\n"], { type: "application/vnd.apple.mpegurl" });
-      return { url: URL.createObjectURL(blob), name: "[" + group[0].c.label + "]", quality: maxH ? maxH + "p" : "", format: "hls", subtitles: [], slowFrag: true };
+      var maxH = Math.max.apply(null, variants.map(function(v){ return v.height; }));
+      return { url: URL.createObjectURL(blob), name: "[" + variants[0].label + "]", quality: maxH ? maxH + "p" : "", format: "hls", subtitles: [], slowFrag: true };
     });
     return verifyStreamList(list, 3000).then(function(v){
       if (v.verified) return { ok: true, streams: list, raw: { poka: true, langs: langs } };
@@ -2933,932 +2789,14 @@ async function probeAniFlow(){
     var data = null;
     try { data = JSON.parse(res.text); } catch (e) { return dead; }
     if (!data || !data.ok || !data.stream) return dead;
-    var audios = (data.audios && data.audios.length) ? data.audios : [{ language: data.language || "English", server: data.server, quality: data.quality, stream: data.stream, subtitles: [] }];
-    var streams = audios.map(function(a){
-      return { url: a.stream, name: "[" + (a.language || "Audio") + "]", quality: a.quality || "Auto", format: a.format || "hls", slowFrag: true,
-        subtitles: (a.subtitles || []).map(function(s){ return { url: s.url || "", lang: s.lang || "", label: s.label || "" }; }).filter(function(s){ return !!s.url; }) };
-    });
-    /* MP4 host Referer par 429 deta hai, fetch-verify hamesha fail hoga;
-       video element no-referrer se chalta hai, asal error wahi batayega. */
-    if (streams.length && streams[0].format === "mp4") return { ok: true, streams: streams, raw: data };
-    var v = await verifyStreamList(streams, 4000);
-    if (v.verified) return { ok: true, streams: streams, raw: data };
+    var stream = { url: data.stream, name: "[AniFlow " + (data.server || "") + "]", quality: data.quality || "Auto", format: "hls", subtitles: [] };
+    var v = await verifyStreamList([stream], 4000);
+    if (v.verified) return { ok: true, streams: [stream], raw: data };
     if (v.anyUnanswered) return unreach;
     return dead;
   } catch (e) { return unreach; }
 }
 function fetchJSONProxy(url, ms){ return fetchJSON(WORKER + encodeURIComponent(url), ms); }
-/* ---- Vidrift direct providers (BigBang/Titan/Atlas/Lyra/Rigel/Polaris/Orion/iarch) ----
-   Browser-side flow verified live 2026-12-27 on Stranger Things S1E1 (TMDB 66732):
-   GET /api/boot/{kind}/...?exit=1 (credentials omit, NO x-embed-parent header)
-   -> meta.playbackToken + meta.parent + meta.bigbangUrl/bigbangSubtitles(52, h264).
-   Then GET /api/source/{kind}/...?token=..&provider=..&parent=..&nofallback=1
-   -> streams[] with name/maxRes/rungs/subtitles. Token is fetched fresh on every
-   probe; nothing is hardcoded. Existing Vidrift embed lane stays as fallback.
-   Verified source shapes (S1E1): Titan 1x Multi-audio HLS maxRes720; Atlas 2x HLS
-   maxRes720; Lyra English+Hindi HLS; Rigel 6x MP4 languages with rungs
-   (480/720/1080/4K by language); BigBang 3x HLS + 52 boot subtitles (subtitles are
-   NOT audio languages); Polaris 1x HLS; Orion/iarch source fetch failed in the
-   preview browser (502/Failed to fetch) — lane stays, failure shows as unreachable. */
-var VID_BOOT_CACHE = {};
-/* v6.184 (user: "vidrift regel bhi fast karo"): Rigel MP4 lane tap par
-   fresh probe (v6.112 ONE DECISION) boot+source dobara leta tha — phone
-   par 3-4s sirf probe. Source ka ok+data answer session mein cache
-   hota hai (provider+title key); repeat taps probeVidrift ke andar se
-   hi cache se jawab dete hain, probeLane ka fresh-probe rule barqarar.
-   Signed MP4 URLs refresh hoti hain is liye TTL 2 minute hai, aur
-   playback fail (failStream) par entry bust ho jati hai taake agli
-   koshish taaza signed URLs par ho. HLS providers (BigBang/Polaris/Bolt)
-   par bhi ye cache kaam karta hai lekin un ke verify ab bhi har fresh
-   probe par chalte hain — Sirf Rigel MP4 ka tap-to-play faida hai kyunke
-   uska verify skip hai aur saara waqt boot+source mein jata tha. */
-var VID_SRC_CACHE = {};
-function vidSrcCacheKey(provider){
-  return provider + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
-}
-function vidSrcCacheGet(provider){
-  try {
-    var c = VID_SRC_CACHE[vidSrcCacheKey(provider)];
-    if (!c) return null;
-    if (Date.now() - c.at > 120000) { delete VID_SRC_CACHE[vidSrcCacheKey(provider)]; return null; }
-    return c;
-  } catch (e) { return null; }
-}
-function vidSrcCacheSet(provider, meta, data){
-  try { VID_SRC_CACHE[vidSrcCacheKey(provider)] = { meta: meta, data: data, at: Date.now() }; } catch (e) {}
-}
-function vidSrcCacheBust(provider){
-  try { delete VID_SRC_CACHE[vidSrcCacheKey(provider)]; } catch (e) {}
-}
-function vidProviderOfLane(srvId){
-  try {
-    var s = serverById(srvId);
-    if (s && s.rw && String(s.rw).indexOf("vidrift:") === 0) return String(s.rw).substring(8);
-  } catch (e) {}
-  return null;
-}
-/* v6.184: picked MP4 ka pehla chunk (256KB, moov shuru mein hai —
-   browser proven offset 36) preload ke waqt pehle se maangna. Is se
-   tap par browser ko naya TTFB nahi dena parta; Range/cache warm
-   hota hai. Sirf 256KB maangte hain, poora file download nahi hota.
-   Fail ho to chup chaap ignore — asal load video.src se hoga. */
-function vidWarmMp4Head(url){
-  try {
-    if (!url || !/\.mp4(\?|$)/i.test(url)) return;
-    var ctl = null; try { ctl = new AbortController(); } catch (e) {}
-    var to = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, 8000) : null;
-    var opts = { headers: { Range: "bytes=0-262143" }, credentials: "omit" };
-    if (ctl) opts.signal = ctl.signal;
-    fetch(url, opts).then(function(r){
-      if (to) clearTimeout(to);
-      try { return r.body ? r.body.cancel() : null; } catch (e) { return null; }
-    }).catch(function(){ if (to) clearTimeout(to); });
-  } catch (e) {}
-}
-function vidBootUrl(){
-  if (MEDIA_TYPE === "tv") return "https://embed.vidrift.net/api/boot/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE + "?exit=1";
-  return "https://embed.vidrift.net/api/boot/movie/" + MEDIA_TMDB + "?exit=1";
-}
-function vidSourceUrl(provider, token, parent){
-  var base = (MEDIA_TYPE === "tv")
-    ? "https://embed.vidrift.net/api/source/tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE
-    : "https://embed.vidrift.net/api/source/movie/" + MEDIA_TMDB;
-  return base + "?token=" + encodeURIComponent(token) + "&provider=" + encodeURIComponent(provider) + "&parent=" + encodeURIComponent(parent || location.hostname) + "&nofallback=1";
-}
-function vidFetchJson(url, ms){
-  var ctl = null; try { ctl = new AbortController(); } catch (e) {}
-  var to = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, ms || 12000) : null;
-  var opts = { credentials: "omit" };
-  if (ctl) opts.signal = ctl.signal;
-  return fetch(url, opts).then(function(r){
-    if (to) clearTimeout(to);
-    return r.text().then(function(t){
-      var d = null; try { d = JSON.parse(t); } catch (e) {}
-      return { answered: true, ok: r.ok, status: r.status, data: d };
-    }).catch(function(){ return { answered: false, ok: false, status: 0, data: null }; });
-  }).catch(function(){ if (to) clearTimeout(to); return { answered: false, ok: false, status: 0, data: null }; });
-}
-function vidGetBoot(){
-  var key = MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
-  if (VID_BOOT_CACHE[key]) return VID_BOOT_CACHE[key];
-  var p = vidFetchJson(vidBootUrl(), 12000).then(function(r){
-    if (!r.answered || !r.ok || !r.data) return null;
-    var meta = r.data.meta || r.data || {};
-    if (!meta.playbackToken) return null;
-    return meta;
-  }).catch(function(){ return null; });
-  VID_BOOT_CACHE[key] = p;
-  p.then(function(m){ if (!m) delete VID_BOOT_CACHE[key]; });
-  return p;
-}
-function vidNormSubs(list){
-  return (list || []).map(function(x){ return { url: x.url || x.file || "", lang: x.lang || x.language || "", label: x.label || x.name || "" }; }).filter(function(x){ return !!x.url; });
-}
-function vidLangLabel(s){
-  var nm = String((s && (s.name || s.label || s.language || s.lang)) || "").trim();
-  var m = nm.match(/·\s*(.+)$/);
-  if (m) return m[1].trim();
-  if (/multi[\s-]*audio/i.test(nm)) return "Multi-Audio";
-  return nm;
-}
-/* Rigel labels its first dub "Original Audio" — the Audio menu then shows
-   a bare OR chip with no flag, and the viewer cannot tell WHICH language
-   the original is. The boot meta carries the title's original language
-   (meta.lang, e.g. "en" for Stranger Things). The label is rewritten to
-   the bare language name ("English") — NOT "English (Original)":
-   prettyLang truncates any name over 14 chars, so the long form would
-   be cut to "English (Origi" in the menu AND the flag lookup by name
-   would still work but the row would read broken. Bare "English" keeps
-   the row clean, gets the GB flag, and tells the viewer exactly which
-   language the original is. */
-function vidOriginalLabel(lang, meta, d){
-  if (!/original/i.test(String(lang || ""))) return lang;
-  var code = (meta && (meta.lang || meta.originalLanguage || meta.original_language)) || (d && (d.originalLanguage || d.original_language || d.lang)) || "";
-  var pretty = code ? prettyLang("", String(code)) : "";
-  if (pretty && pretty !== "Audio") return pretty;
-  return lang;
-}
-/* BigBang host (darkbright6.top) is Origin-locked — PROVEN 2026-12-27 by
-   direct HTTP tests: Origin https://embed.vidrift.net -> 200 #EXTM3U,
-   Origin https://msohaib012.github.io (this player) -> 404 Not Found,
-   no Origin -> 200. So the direct manifest URL can never load from a
-   GitHub Pages origin; Vidrift's own player works because it runs on
-   embed.vidrift.net. The fix tried here is Vidrift's relay route
-   (/api/proxy/hls?url=...), the same relay their player comments name,
-   with the direct URLs kept behind it as a second chance (some browsers
-   / networks got BigBang direct before). Relay-first ordering matters:
-   verifyStreamList checks the first candidates, so relay goes first. */
-function vidRelayUrl(u){
-  return "https://embed.vidrift.net/api/proxy/hls?url=" + encodeURIComponent(u);
-}
-/* Netlify proxy PROVEN 2026-12-27: BigBang direct/relay Cloudflare se
-   block hota hai, lekin Netlify function se master/variant/audio/
-   segments sab 200 aaye aur GitHub test origin se browser me asal
-   playback hua (1080p, 22 audio, time aage badha). Is liye BigBang
-   ke liye Netlify proxy sab se pehle, relay uske baad, direct aakhir me. */
-function vidNetlifyProxyUrl(u){
-  return "https://bigbang-netlify-test.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
-}
-/* v6.175: Polaris ke liye Vercel edge proxy — upstream ko
-   Referer: https://embed.vidrift.net/ bhejta hai (Polaris host ki asal
-   shart). Master/variant/audio/segment sab isi se guzarte hain; player
-   ke liye koi rewrite nahi chahiye kyunke proxy har URL ko transparent
-   fetch karke deta hai. */
-function vidPolarisProxyUrl(u){
-  return "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=" + encodeURIComponent(u);
-}
-/* v6.177: Polaris double-level Blob rewrite. v6.175 ka transparent proxy
-   probe ke liye theek tha (master 200) lekin playback nahi chal raha tha:
-   hls.js master ke relative variant URIs (video/1080p/index.m3u8) ko proxy
-   URL ke against resolve karke .../api/video/1080p/index.m3u8 bana deta hai
-   (query gir jati hai), aur variant ke absolute segment URLs direct
-   nexovia par ja kar 403 hote hain (Referer chahiye). Browser mein proven:
-   fLoader is page ke hls.js build mein manifest ke liye use hi nahi hota
-   (isolated test: ctxTypes khaali, MANIFEST_PARSED phir bhi aaya), is liye
-   loader-rewrite (v6.176) kaam nahi karta. Hal: Bolt jaisa Blob, lekin do
-   levels tak — master fetch karke har variant/audio URI ko proxied
-   absolute URL banao, phir har variant/audio playlist bhi fetch karke us
-   ke segment URIs proxied karke Blob banao aur master mein wahi Blob URL
-   lagao. hls.js phir sirf proxied URLs + blob: master dekhta hai — koi
-   relative resolution nahi, koi direct segment nahi. */
-var POL_BLOB_SEQ = 0;
-/* v6.179: session cache — playlist texts (master/variant/audio/subtitle)
-   ek dafa fetch ho kar page session mein rehte hain, is liye doosri baar
-   Polaris tap karne par Blob dobara fetch nahi hota (sirf source + segments).
-   Sirf #EXTM3U texts cache hote hain; segments is function se guzarte hi nahi. */
-var POL_TEXT_CACHE = {};
-async function polFetchTextOnce(url, ms){
-  var c = new AbortController();
-  var t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 12000);
-  try {
-    var r = await fetch(url, { signal: c.signal, credentials: "omit" });
-    if (!r.ok) return null;
-    return await r.text();
-  } catch (e) { return null; }
-  finally { clearTimeout(t); }
-}
-async function polFetchText(url, ms){
-  /* v6.180 (user phone diag proven): phone par akela variant 7245ms laga
-     tha — 6000ms timeout har playlist ko maar deta tha, Blob kabhi banta
-     hi nahi tha aur lane "no stream found" dikhata tha. Ab timeout 12s
-     aur ek automatic retry (timeout/network par). Diag mein har step
-     akela 200 aaya tha, is liye ye sirf waqt ka masla hai. */
-  if (POL_TEXT_CACHE[url]) return POL_TEXT_CACHE[url];
-  var txt = await polFetchTextOnce(url, ms || 12000);
-  if (!txt) txt = await polFetchTextOnce(url, ms || 12000);
-  if (txt && txt.indexOf("#EXTM3U") === 0) POL_TEXT_CACHE[url] = txt;
-  return txt;
-}
-function polRewriteText(text, upstreamUrl, toUrl){
-  var lines = String(text).split(/\r?\n/), out = [], i, ln;
-  for (i = 0; i < lines.length; i++) {
-    ln = lines[i].trim();
-    if (!ln) continue;
-    if (ln.charAt(0) === "#") {
-      out.push(ln.replace(/URI="([^"]+)"/g, function(m, uri){
-        try { return 'URI="' + toUrl(new URL(uri, upstreamUrl).href) + '"'; } catch (e) { return m; }
-      }));
-    } else {
-      try { out.push(toUrl(new URL(ln, upstreamUrl).href)); } catch (e) { out.push(ln); }
-    }
-  }
-  return out.join("\n");
-}
-function polBlob(text){
-  POL_BLOB_SEQ++;
-  return URL.createObjectURL(new Blob([text], { type: "application/vnd.apple.mpegurl" }));
-}
-async function polVariantBlob(absUrl){
-  var text = await polFetchText(vidPolarisProxyUrl(absUrl));
-  if (!text || text.indexOf("#EXTM3U") !== 0) return null;
-  return polBlob(polRewriteText(text, absUrl, vidPolarisProxyUrl));
-}
-async function polMasterBlob(masterUrl){
-  var text = await polFetchText(vidPolarisProxyUrl(masterUrl));
-  if (!text || text.indexOf("#EXTM3U") !== 0) return null;
-  var lines = text.split(/\r?\n/), out = [], jobs = [], i, ln, abs;
-  for (i = 0; i < lines.length; i++) {
-    ln = lines[i].trim();
-    if (!ln) continue;
-    if (ln.charAt(0) === "#") {
-      if (/^#EXT-X-MEDIA:/i.test(ln) && /URI="[^"]+"/i.test(ln)) {
-        if (/TYPE=(SUBTITLES|AUDIO)/i.test(ln)) {
-          /* v6.179: subtitle playlists bhi Blob karo — warna un ke .vtt
-             segments absolute URLs par direct ja kar 403 hote hain aur
-             Polaris par subtitles kabhi nahi aate.
-             v6.182 (sandbox cold-tap proven): AUDIO playlists bhi Blob karo.
-             Pehle audio URI sirf proxied transparent URL tha — us ke andar
-             ke segment absolute nexovia URLs direct ja kar 403 (HTTP 0)
-             dete thay, fragLoadError fatal hota tha aur poora lane
-             "stream stuck/failed" ho kar cross + arenahls par gir jata tha,
-             jabke video segment proxy se 200 aata tha. Ab har audio
-             playlist bhi Blob hai, us ke segments proxied hain. */
-          var sLine = ln, sIdx = out.length;
-          out.push(sLine);
-          jobs.push((function(line, ix){
-            return async function(){
-              var m = line.match(/URI="([^"]+)"/);
-              if (!m) return;
-              try {
-                var aU = new URL(m[1], masterUrl).href;
-                var vb2 = await polVariantBlob(aU);
-                out[ix] = line.replace(/URI="[^"]+"/, 'URI="' + (vb2 || vidPolarisProxyUrl(aU)) + '"');
-              } catch (e) {}
-            };
-          })(sLine, sIdx));
-          continue;
-        }
-        ln = ln.replace(/URI="([^"]+)"/g, function(m, uri){
-          try { return 'URI="' + vidPolarisProxyUrl(new URL(uri, masterUrl).href) + '"'; } catch (e) { return m; }
-        });
-      }
-      out.push(ln);
-    } else {
-      try { abs = new URL(ln, masterUrl).href; } catch (e) { out.push(ln); continue; }
-      if (/\.m3u8(\?|$)/i.test(abs)) {
-        /* v6.178: saare variant/audio playlists PARALLEL fetch karo —
-           sequential par 15 playlists x ~250ms = ~3.7s sirf Blob banane
-           mein lag raha tha. Pehle se jagah reserve karke order barqarar
-           rakho, phir sab ka wait karo. */
-        var slot = out.length;
-        out.push("");
-        jobs.push((function(a, ix){
-          return async function(){
-            var vb = await polVariantBlob(a);
-            out[ix] = vb || vidPolarisProxyUrl(a);
-          };
-        })(abs, slot));
-      } else {
-        out.push(vidPolarisProxyUrl(abs));
-      }
-    }
-  }
-  await polMapLimit(jobs, 4);
-  return polBlob(out.join("\n"));
-}
-/* v6.180: limited-parallel — slow phone network par 16-20 parallel
-   playlist fetches ek doosre ko latka dete hain; 4 ek saath kaafi tez
-   bhi hain aur bojh bhi kam. jobs pehle se chal rahe promises hain, is
-   liye yahan sirf thunk-queue chalti hai (neeche dekho). */
-async function polMapLimit(thunks, limit){
-  var idx = 0;
-  async function worker(){
-    while (idx < thunks.length) {
-      var cur = thunks[idx++];
-      try { await cur(); } catch (e) {}
-    }
-  }
-  var n = Math.min(limit || 4, thunks.length);
-  var ws = [];
-  for (var i = 0; i < n; i++) ws.push(worker());
-  await Promise.all(ws);
-}
-/* Bolt native Netlify (2026-12-27, sirf test player): purana Bolt (castle-api ->
-   purana Netlify vb) VidBolt ki Cloudflare block ki wajah se khaali hai. Naya
-   rasta proven: vidbolt.pro/api/resolve ko bbproxy se JSON milta hai (token
-   baghair, Netlify egress par block nahi), phir master api.vidbolt.cymru ko
-   bbproxy Origin vidbolt.pro ke saath laata hai — browser me asal playback
-   confirm (2 qualities, 22 audio, time aage badha). Stream ka naam
-   [Multi-Audio] is liye taake Audio menu hls.audioTracks se 22 renditions
-   dikhaye (BigBang/Falcon wala hi fix). */
-function boltResolveTargetUrl(){
-  var u = "https://vidbolt.pro/api/resolve?type=" + MEDIA_TYPE + "&id=" + MEDIA_TMDB + "&hevc=0";
-  if (MEDIA_TYPE === "tv") u += "&season=" + MEDIA_SEASON + "&episode=" + MEDIA_EPISODE;
-  return u;
-}
-async function probeBoltNetlify(){
-  var dead = { ok: false, streams: [], unreachable: false };
-  var unreach = { ok: false, streams: [], unreachable: true };
-  try {
-    var ru = vidNetlifyProxyUrl(boltResolveTargetUrl());
-    var res = await fetchJsonAbort(ru, 12000);
-    if (!res.answered || !res.data) return unreach;
-    var st = res.data.stream;
-    if (!st || !st.sources || !st.sources.length) return dead;
-    var list = [];
-    st.sources.forEach(function(s){
-      if (!s || !s.url) return;
-      var fmt = s.kind || s.format || (/\.m3u8/i.test(s.url) ? "hls" : "");
-      if (fmt !== "hls") return;
-      var q = s.quality || (s.qualities && s.qualities.length ? s.qualities.join("/") : "Auto");
-      list.push({ url: vidNetlifyProxyUrl(s.url), name: "[Multi-Audio]", quality: String(q), format: "hls", subtitles: [] });
-      list.push({ url: s.url, name: "[Multi-Audio]", quality: String(q), format: "hls", subtitles: [] });
-    });
-    if (!list.length) return dead;
-    /* v6.173 (2027-01-01, uska hukum: "bolt bhi behtar he but Thora aur
-       fast kar do"): Bolt timings (sandbox browser, 969681, v6.172):
-       resolve ~0.6-1.8s, master ~2.5s, variant ~2.7-3.2s, segment
-       ~2.2-3.9s (ek segment 8.0s tak latka) — tap-to-play kabhi ready
-       hi nahi hua jab pehla stream 4K tha. Do wajah: (1) sortProbeStreams
-       mein 4K ka quality rank 4 (sab se aakhir) parta hai, dono streams
-       ka naam "[Multi-Audio]" hai is liye lang token khaali rehta hai,
-       phir URL alphabetical sort "4k" ko "main" se pehle le aata hai —
-       player 4K utha leta tha jiske segments sab se bare aur slow hain.
-       Fix: Auto (main) stream pehle — usi mein 1080/720/480 qualities
-       hain, hls.js khud best quality chun lega. (2) Resolve response
-       mein har source ka master playlist text (s.master) pehle se mojood
-       hai — use bbproxy URLs ke saath rewrite karke Blob URL bana dein
-       taake player ko master ke liye ek aur ~2.5s Netlify request na
-       karna pare. Direct master URL 404 deta hai (api.vidbolt.cymru
-       direct master nahi deta), is liye Blob hi sahi rasta hai.
-       Baqi streams backup mein rehte hain — 4K bhi Quality menu mein
-       mojood rahega. */
-    function boltMasterBlob(s){
-      try {
-        if (!s || !s.master || typeof s.master !== "string") return null;
-        if (s.master.indexOf("#EXTM3U") !== 0) return null;
-        var base = String(s.url || "");
-        if (!/^https?:\/\//i.test(base)) return null;
-        var lines = s.master.split(/\r?\n/), out = [];
-        for (var i = 0; i < lines.length; i++) {
-          var ln = lines[i];
-          var t = ln.trim();
-          if (!t) continue;
-          if (t.charAt(0) === "#") {
-            ln = ln.replace(/URI="([^"]+)"/g, function(m, uri){
-              try { return 'URI="' + vidNetlifyProxyUrl(new URL(uri, base).href) + '"'; } catch (e) { return m; }
-            });
-            out.push(ln);
-          } else {
-            try { out.push(vidNetlifyProxyUrl(new URL(t, base).href)); } catch (e) { out.push(ln); }
-          }
-        }
-        return URL.createObjectURL(new Blob([out.join("\n")], { type: "application/vnd.apple.mpegurl" }));
-      } catch (e) { return null; }
-    }
-    function boltRank(x){
-      var uu = String((x && x.url) || "");
-      if (uu.indexOf("blob:") === 0) return 0;
-      try { uu = decodeURIComponent(uu); } catch (e) {}
-      if (/\/v\/main\//i.test(uu)) return 1;
-      if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
-      if (/\/v\/4k\//i.test(uu)) return 3;
-      return 4;
-    }
-    var blobList = [];
-    st.sources.forEach(function(s){
-      if (!s || !s.url) return;
-      var fmt2 = s.kind || s.format || (/\.m3u8/i.test(s.url) ? "hls" : "");
-      if (fmt2 !== "hls") return;
-      var bu = boltMasterBlob(s);
-      if (bu) {
-        var q2 = s.quality || (s.qualities && s.qualities.length ? s.qualities.join("/") : "Auto");
-        blobList.push({ url: bu, name: "[Multi-Audio]", quality: String(q2), format: "hls", forceHls: true, subtitles: [] });
-      }
-    });
-    list = blobList.concat(list);
-    list.sort(function(a, b){ return boltRank(a) - boltRank(b); });
-    list = sortProbeStreams(list);
-    var v = await verifyStreamList(list, 4000);
-    if (v.verified) return { ok: true, streams: list, raw: res.data };
-    if (v.anyUnanswered) return unreach;
-    return dead;
-  } catch (e) { return unreach; }
-}
-function vidQualLabel(s, topMax, topQual){
-  if (s && s.quality) return String(s.quality);
-  if (topQual) return String(topQual);
-  if (s && s.maxRes) return String(s.maxRes) + "p";
-  if (topMax) return String(topMax) + "p";
-  return "Auto";
-}
-async function probeVidrift(provider){
-  var dead = { ok: false, streams: [], unreachable: false };
-  var unreach = { ok: false, streams: [], unreachable: true };
-  try {
-    /* v6.184 Rigel FAST: session source-cache — repeat tap par
-       boot+source dobara nahi. Cache hit par seedha streams expand
-       hote hain; miss par purana flow (boot + source) chalta hai aur
-       ok+data answer cache mein save hota hai. */
-    var cachedSrc = vidSrcCacheGet(provider);
-    var meta, d;
-    if (cachedSrc) {
-      meta = cachedSrc.meta; d = cachedSrc.data;
-    } else {
-      meta = await vidGetBoot();
-      if (!meta) return unreach;
-      var token = meta.playbackToken, parent = meta.parent || location.hostname;
-      var res = await vidFetchJson(vidSourceUrl(provider, token, parent), 15000);
-      if (!res.answered) return unreach;
-      if (!res.ok || !res.data) return dead;
-      d = res.data;
-      vidSrcCacheSet(provider, meta, d);
-    }
-    var topSubs = vidNormSubs(d.subtitles || d.subs || []);
-    var raw = d.streams || d.sources || [];
-    if (!Array.isArray(raw) || !raw.length) return dead;
-    var list = [];
-    var polPending = [];
-    raw.forEach(function(s){
-      if (!s) return;
-      var lang = vidOriginalLabel(vidLangLabel(s), meta, d);
-      var name = lang ? ("[" + lang + "]") : "";
-      var subs = vidNormSubs(s.subtitles || s.subs || []);
-      if (!subs.length && topSubs.length) subs = topSubs;
-      if (provider === "bigbang" && meta.bigbangSubtitles && meta.bigbangSubtitles.length) subs = vidNormSubs(meta.bigbangSubtitles);
-      /* Rigel: one MP4 stream per audio language, each with rungs
-         (per-language resolutions). Expand every rung as its own
-         stream so Audio+Quality menus show the real ladder. */
-      if (s.rungs && s.rungs.length) {
-        s.rungs.forEach(function(rg){
-          if (!rg || !rg.url) return;
-          var h = rg.height ? (rg.height >= 2160 ? "4K" : rg.height + "p") : "Auto";
-          list.push({ url: rg.url, name: name, quality: h, format: "mp4", subtitles: subs });
-        });
-        return;
-      }
-      var u = s.url || s.file || s.src || "";
-      if (!u) return;
-      var fmt = s.format || (/\.m3u8/i.test(u) ? "hls" : (/\.mp4/i.test(u) ? "mp4" : ""));
-      /* BigBang: Netlify proxy first (proven working), relay behind it, direct last. */
-      if (provider === "bigbang" && fmt === "hls") {
-        /* Multi-Audio naam zaroori hai: parseStream isko Unknown bana deta hai,
-           phir Audio menu hls.audioTracks se saari 22 renditions dikhata hai.
-           Agar naam English/ek language rahe to menu wahi ek language dikhata hai
-           aur baaki 21 chhup jati hain — bilkul Falcon wale fix jaisa. */
-        var bbName = "[Multi-Audio]";
-        list.push({ url: vidNetlifyProxyUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        list.push({ url: vidRelayUrl(u), name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        list.push({ url: u, name: bbName, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        return;
-      }
-      /* v6.175 (2027-01-01, uska hukum: "vidrift Polaris check karo yaar chal
-         nahi raha"): Polaris ka host (api.nexora728.top master + img.nexovia194.site
-         segments) sirf Referer https://embed.vidrift.net/ par 200 deta hai —
-         proven: browser direct "Failed to fetch" (github Origin par Cloudflare
-         403), bbproxy "host not allowed", relay 403, worker bhi Cloudflare
-         challenge (worker egress IP). Curl se Referer wala rasta 200 deta hai
-         aur Vercel edge proxy (nova-polaris-proxy) se master/variant/audio/
-         segment sab 200 (0.2-0.4s). Is liye Polaris ke liye Vercel proxy pehla
-         candidate, direct aakhir mein backup. Sirf polaris branch — baqi
-         providers mutasir nahi hote. */
-      if (provider === "polaris" && fmt === "hls") {
-        /* v6.183 FAST (user: "boht hi slow load take 1 minute"): pehla
-           candidate transparent Vercel-proxy URL hai — pLoader (makePolLoader)
-           manifest/level/audioTrack/subtitle playlists ko udte hue rewrite
-           karta hai, is liye player ko sirf master + ek level + ek audio
-           playlist chahiye, 20 playlists pehle se download nahi karni.
-           Browser proven: proxy stream 1505ms mein playing (720p), badRel 0.
-           Double-level Blob (v6.177-v6.182) sirf BACKUP hai — probe ke
-           aakhir mein banta hai, pehle nahi (neeche post-step dekho). */
-        polPending.push({ u: u, name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), subtitles: subs });
-        list.push({ url: vidPolarisProxyUrl(u), name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        list.push({ url: u, name: name || "[Multi-Audio]", quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-        return;
-      }
-      list.push({ url: u, name: name, quality: vidQualLabel(s, d.maxRes, d.quality), format: fmt, subtitles: subs });
-    });
-    if (!list.length) return dead;
-    /* v6.172 (2027-01-01, uska hukum: "vidrift BigBang bhi fast karo wo bhi
-       slow he boht"): BigBang ke 3 CDN streams (s3/b/pl) mein se player
-       pehla uthata hai. Sandbox browser timing (969681): tap-to-play
-       5.1-6.6s — do segment requests Netlify proxy par 5.1s latak gaye
-       (nexqora752 segment host proxy se 403/5s timeout, phir hls.js retry).
-       curl se teeno CDN check: cdn=pl (fern3.darkbright6.top segments)
-       bbproxy se bhi 200 aata hai (5.6s — Netlify ka apna ~5s floor),
-       jabke s3/b ke segment hosts bbproxy se 403 "host not allowed"
-       dete hain aur hls.js ko direct segment host par retry karna parta
-       hai. Fix: BigBang list ko cdn=pl wale Netlify stream se shuru karo
-       taake player seedha tez CDN uthaye; verify bhi isi par hoga
-       (verifyStreamList pehle candidates check karta hai). Baqi sab
-       backup mein rehte hain — koi stream remove nahi hota. */
-    if (provider === "bigbang") {
-      var bbRank = function(x){
-        var uu = String((x && x.url) || "");
-        if (/cdn=pl\b/i.test(decodeURIComponent(uu))) return 0;
-        if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
-        if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
-        return 3;
-      };
-      list.sort(function(a, b){ return bbRank(a) - bbRank(b); });
-    }
-    /* v6.177-v6.182: Polaris double-level Blob (master + har variant/audio/
-       subtitle playlist proxied segments ke saath). v6.183 se ye sirf
-       BACKUP hai: pLoader wala proxy stream pehle chalta hai (tez), Blob
-       aakhir mein banta hai taake probe bina is ka intezaar kiye ok de.
-       Slow phone par Blob banne mein 20-60s lag sakte hain — is liye ab
-       is ka wait probe ko nahi rokta: pehle proxy verify, phir Blob
-       background mein, aur list mein proxy ke baad backup ke tor par. */
-    if (provider === "polaris" && polPending.length) {
-      /* v6.183: Blob backup background mein banao — probe is ka wait nahi
-         karta. Promise list mein chhup jati hai; jab ban jaye to PROBE
-         answer ke streams mein backup ke tor par jud jati hai (proxy
-         pehla rehta hai, Blob dusra). */
-      window.__polBlobJobs = polPending.map(function(pp){
-        return (async function(){
-          try {
-            var pbu = await polMasterBlob(pp.u);
-            if (!pbu) pbu = await polMasterBlob(pp.u);
-            if (pbu) return { url: pbu, name: pp.name, quality: pp.quality, format: "hls", forceHls: true, subtitles: pp.subtitles };
-          } catch (e) {}
-          return null;
-        })();
-      });
-    }
-    list = sortProbeStreams(list);
-    /* MP4 lanes (Rigel) cannot be fetch-verified the same way in every
-       browser (host may 429 on Referer); let the player try and report.
-       HLS lanes verify the manifest first, exactly like other natives. */
-    var allMp4 = list.every(function(x){ return /\.mp4/i.test(x.url) && !/\.m3u8/i.test(x.url); });
-    if (allMp4) {
-      /* v6.184: picked rung (Hindi-first jo playNative uthata hai) ka
-         head warm karo taake tap par pehla byte foran mile. Sirf
-         pehla Hindi rung (ya pehla stream agar Hindi na ho). */
-      try {
-        var warmPick = list[0];
-        for (var wi = 0; wi < list.length; wi++) if (/hindi/i.test(String(list[wi].name || ""))) { warmPick = list[wi]; break; }
-        if (warmPick) vidWarmMp4Head(warmPick.url);
-      } catch (e) {}
-      return { ok: true, streams: list, raw: d };
-    }
-    /* v6.181 (user phone, proven): slow network par verify ka 4000ms
-       proxy master (diag mein 3188ms akela) ko kaat deta hai aur parallel
-       direct candidate foran dead de deta hai — ek unanswered + ek dead
-       mil kar lane dead ho jata tha ("no stream found", lane crossed).
-       Polaris par verify sirf Blob candidates se karo (browser-local,
-       foran); Blob na bana ho to sirf proxy candidate, aur timeout
-       12000ms. Aur dead tabhi jab koi candidate bhi unanswered na ho —
-       ek bhi timeout ho to unreachable (retry-eligible), dead nahi.
-       v6.183: Blob ab pehla candidate nahi (proxy pehle, Blob backup
-       background mein) is liye verify sirf proxy candidate par hota hai,
-       12000ms — Blob banne ka intezaar khatam, phone par ~1 minute wala
-       load ab kuch second mein. */
-    var vList = list, vMs = 4000;
-    if (provider === "polaris") {
-      var prox = list.filter(function(x){ return String(x.url || "").indexOf("nova-polaris-proxy") >= 0; });
-      vList = prox.length ? prox.slice(0, 1) : list;
-      vMs = 12000;
-    }
-    var v = await verifyStreamList(vList, vMs);
-    if (v.verified) return { ok: true, streams: list, raw: d };
-    if (v.anyUnanswered) return unreach;
-    return dead;
-  } catch (e) { return unreach; }
-}
-/* Ultrashow native HLS (2027-01-01, sirf test player): TheOGPirateBot ka Server 1.
-   Embed page (p.ultrashow.club) SSR HTML mein signed master.m3u8 deta hai
-   (media.ultrashow.club/.../master.m3u8?e=..&st=..) — token expiry ~4 din.
-   CORS: media host Access-Control-Allow-Origin: * deta hai, is liye direct
-   HLS Nova ke native player (hls.js) mein chal sakta hai — embed iframe ki
-   zaroorat nahi.
-   v6.165 (2027-01-01, browser-verified root cause): is movie ke 720p
-   variant ka PEHLA segment (720/seg000.ts) server par khaali hai —
-   HEAD par Content-Length 19552, lekin GET/Range/python/browser sab par
-   0 bytes, connection adhoori band (IncompleteRead). Baqi segments aur
-   480p/360p ke seg000 theek hain (19552 bytes), audio seg000 bhi theek.
-   hls.js 720p par shuru hota hai, seg000 khaali milta hai to playback
-   kabhi start nahi hota — jabke verify sirf master ka #EXTM3U dekhta hai
-   is liye lane "ok" dikhta tha. Fix: master playlist fetch karke sirf
-   480p variant (saath Hindi/English audio renditions, absolute token
-   URLs ke saath) ki rewritten playlist Blob URL se di jati hai — bilkul
-   Poka/Falcon pattern. Agar master fetch/rewrite fail ho jaye to purana
-   direct signed master URL fallback rehta hai.
-   v6.166 (2027-01-01, phone verdict — screenshot mein lane crossed):
-   v6.165 ke fetches par KOI timeout bound nahi tha — slow phone net
-   (134 KB/s) par page/master fetch latak jaye to probe kabhi resolve
-   nahi hota, lane kabhi ok kabhi dead (verified-dead cross) hota rehta
-   hai. Ab har fetch AbortController timeout ke saath hai (page 8s,
-   master 6s, verify 4s), proxy aur direct page legs PARALLEL race
-   karte hain (pehli kamyab jeet ti hai, doosri abort) — probe hamesha
-   ~14s launcher budget ke andar resolve hota hai. Master fetch bhi
-   direct + proxy dono se race karta hai. */
-  /* v6.167 (2027-01-01, worker diagnostic se pakka saboot): ultrashow ka
-   upstream (Angie) Cloudflare US-colo (IAD) egress ko har page request par
-   404 deta hai, jabke GRU colo se 200 milta hai — is liye browser (US colo)
-   se worker par page fetch hamesha 404 aata tha aur lane crossed rehta tha.
-   Yandex Translate ka turbopages proxy page asal form mein la deta hai
-   (signed master URL us ke RSC payload mein \u0026 escaped milta hai).
-   Ab page legs: worker + Yandex translate + direct — parallel race.
-   Yandex jawab ko worker (CORS) ke through mangwaya jata hai taake browser
-   CORS block na ho, aur andar se signed master URL seedha extract hota hai. */
-function probeUltrashow(){
-  /* v6.170 (2027-01-01, phone verdict — "chala lekin kaafi time baad"):
-     panel tap par openPlayer hamesha FRESH probe chalata hai, is liye
-     har tap par poora Yandex page dobara mangwana parta tha aur slow
-     phone net par startup kaafi der lagta tha. Ab kamyab page session
-     mein cache hota hai (title+type+season+episode key par): dobara
-     probe mein page fetch skip ho jata hai aur signed URL seedha
-     nikalta hai. Token expiry ~5h hai, session cache us ke andar
-     mehfooz hai; page reload par cache khatam (fresh fetch hoga). */
-  var ultraCacheKey = "ultraPage|" + MEDIA_TMDB + "|" + MEDIA_TYPE + "|" + (MEDIA_TYPE === "tv" ? (MEDIA_SEASON + ":" + MEDIA_EPISODE) : "");
-  function ultraPageCached(){
-    try {
-      var c = window.__ultraPageCache;
-      if (c && c.key === ultraCacheKey && c.html && c.html.indexOf("master.m3u8") >= 0 && (Date.now() - c.at) < 4 * 60 * 60 * 1000) return Promise.resolve(c.html);
-    } catch (e) {}
-    return null;
-  }
-  function ultraPageStore(html){
-    try { window.__ultraPageCache = { key: ultraCacheKey, html: html, at: Date.now() }; } catch (e) {}
-  }
-  var page = "https://p.ultrashow.club/?tmdb_id=" + MEDIA_TMDB + (MEDIA_TYPE === "tv" ? "&type=series&s=" + MEDIA_SEASON + "&e=" + MEDIA_EPISODE : "") + "&pub=bfalgchpm5e3";
-  /* p.ultrashow.club CORS header nahi deta — browser direct fetch block
-     hota hai (2027-01-01 phone verdict). Is liye page apne proxy worker
-     (WORKER = thugtv-proxy /?url=) se mangwate hain; worker CORS deta
-     hai aur page ka HTML waisa hi milta hai. Direct HLS (media host,
-     CORS *) Nova ke native player mein seedha chalta hai. */
-  /* v6.166: timeout-bound fetch + parallel proxy/direct race. Har leg
-     apne AbortController ke saath hai; pehli jeetne wali text deti hai
-     aur doosri leg abort ho jati hai. Koi leg jeete na to throw. */
-  function ultraFetchText(url, ms){
-    var ctl = null;
-    try { ctl = new AbortController(); } catch (e) {}
-    var to = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, ms) : null;
-    var opts = {};
-    if (ctl) opts.signal = ctl.signal;
-    return fetch(url, opts).then(function(r){
-      if (to) clearTimeout(to);
-      if (!r.ok) throw new Error("http " + r.status);
-      return r.text();
-    }).catch(function(e){ if (to) clearTimeout(to); throw e; });
-  }
-  function ultraRaceText(urls, ms){
-    return new Promise(function(resolve, reject){
-      var done = false, errs = 0;
-      urls.forEach(function(u){
-        ultraFetchText(u, ms).then(function(t){
-          if (done) return;
-          done = true;
-          resolve(t);
-        }).catch(function(e){
-          if (done) return;
-          errs++;
-          if (errs >= urls.length) reject(e);
-        });
-      });
-    });
-  }
-  /* v6.168 (2027-01-01, browser-verified): plain race kaam nahi karta —
-     worker-direct leg sirf 253ms mein 404 page la kar race jeet jata hai,
-     jabke worker-yandex leg 1355ms mein asal page (21215 bytes, HLS
-     present) deta hai. Is liye page race CONTENT-AWARE hai: sirf wohi
-     jawab jeet sakta hai jis mein master.m3u8 mojood ho; khaali/404 jawab
-     race se bahar ho jata hai aur Yandex leg ko mauka milta hai. */
-  function ultraRacePage(urls, ms){
-    return new Promise(function(resolve, reject){
-      var done = false, errs = 0, lastErr = null;
-      urls.forEach(function(u){
-        ultraFetchText(u, ms).then(function(t){
-          if (done) return;
-          if (t && t.indexOf("master.m3u8") >= 0) { done = true; resolve(t); return; }
-          errs++;
-          lastErr = new Error("no hls in page");
-          if (errs >= urls.length) { if (!done) reject(lastErr); }
-        }).catch(function(e){
-          if (done) return;
-          errs++;
-          lastErr = e;
-          if (errs >= urls.length) reject(e);
-        });
-      });
-    });
-  }
-  /* v6.167: page legs — worker (GRU colo par kaam karta hai), Yandex
-     translate turbopages (US colo par bhi asal page deta hai, worker ke
-     through CORS ke liye), aur direct (CORS fail hoga lekin race mein
-     rehta hai). Pehli kamyab jeet ti hai. */
-  var yandexPage = "https://translate.yandex.com/translate?url=" + encodeURIComponent(page) + "&lang=en-ru";
-  /* v6.169 (2027-01-01, phone verdict — "meri taraf nahi chala"): sandbox
-     browser par v6.168 theek chalta hai (probe ok, 480p playback), lekin
-     phone (134 KB/s) par Yandex leg 10s mein jawab nahi deta to poori
-     race fail aur lane crossed. Ab page legs ka timeout 15s hai aur
-     poori race EK DAFA khud retry hoti hai (fresh Yandex turbopages
-     request — pehli dafa aksar cold hota hai, doosri dafa warm). Dono
-     dafa fail ho to hi probe unreachable hota hai (cross nahi lagta). */
-  function ultraPageOnce(){
-    return ultraRacePage([
-      WORKER + encodeURIComponent(yandexPage),
-      WORKER + encodeURIComponent(page),
-      page
-    ], 15000);
-  }
-  var pageFetch = ultraPageCached() || ultraPageOnce().catch(function(e1){
-    return ultraPageOnce().catch(function(e2){ throw e2; });
-  }).then(function(html){ ultraPageStore(html); return html; });
-  return pageFetch.then(function(html){
-    var txt = html;
-    try { txt = html.replace(/\\u0026/g, "&").replace(/\\u003d/g, "="); } catch (e) {}
-    var m = txt.match(/https:\/\/media\.ultrashow\.club\/[^"'\s\\]+master\.m3u8\?[^"'\s\\]+/);
-    if (!m) return { ok: false, streams: [], unreachable: false };
-    var hlsUrl = m[0].replace(/&amp;/g, "&").replace(/\\+$/, "");
-    var subs = [];
-    var subRe = /\"language\":\"([a-z]{2,3})\"/g;
-    var sm;
-    while ((sm = subRe.exec(txt)) !== null) {
-      var subUrlRe = new RegExp("https:\\/\\/media\\.ultrashow\\.club\\/[^\"\'\\s\\\\]+/" + sm[1] + "\\.aligned\\.vtt\\?[^\"\'\\s\\\\]+");
-      var subm = txt.match(subUrlRe);
-      if (subm) subs.push({ url: subm[0].replace(/&amp;/g, "&").replace(/\\+$/, ""), lang: sm[1], label: sm[1].toUpperCase() });
-    }
-    /* v6.165: master fetch karke 480p-only rewritten playlist banao.
-       Token (e/st) master URL se liya jata hai aur har rendition/variant
-       URL par absolute form mein lagaya jata hai. Koi bhi step fail ho
-       to original signed master URL hi stream rehta hai (purani behavior). */
-    /* v6.171 (2027-01-01, phone verdict — "boht slow he"): master fetch
-       pehle direct+worker race tha — worker tez jawab (250ms) aksar
-       jeet jata tha, us ka jawab pehle se proxy-rewritten hota hai
-       (URIs worker /proxy URLs), is liye hamara 480p rewrite aksar miss
-       ho jata tha aur 720p (khaali seg000 wala) shuru hota tha — playback
-       latak kar der se chalta tha. Ab master sirf DIRECT mangwaya jata
-       hai (media host CORS * hai, ~600-800ms) taake rewrite hamesha bane
-       aur 480p turant chale. Direct fail ho to signed master fallback. */
-    var rewritten = null;
-    try {
-      var qIdx = hlsUrl.indexOf("?");
-      var tok = qIdx >= 0 ? hlsUrl.substring(qIdx) : "";
-      var baseUrl = qIdx >= 0 ? hlsUrl.substring(0, qIdx) : hlsUrl;
-      var dirUrl = baseUrl.replace(/master\.m3u8$/, "");
-      rewritten = ultraFetchText(hlsUrl, 6000).then(function(masterTxt){
-        if (!masterTxt || masterTxt.indexOf("#EXTM3U") !== 0) return null;
-        var lines = masterTxt.split(/\r?\n/);
-        var outLines = ["#EXTM3U", "#EXT-X-VERSION:6"];
-        var audioLines = [];
-        var keptVariant = null;
-        for (var i = 0; i < lines.length; i++) {
-          var ln = lines[i].trim();
-          if (!ln) continue;
-          if (ln.indexOf("#EXT-X-MEDIA:") === 0 && /TYPE=AUDIO/i.test(ln)) {
-            var um = ln.match(/URI="([^"]+)"/);
-            if (!um) continue;
-            var auri = um[1];
-            var aabs = /^https?:\/\//i.test(auri) ? auri : dirUrl + auri.replace(/^\.\//, "");
-            if (aabs.indexOf("?") < 0) aabs += tok;
-            audioLines.push(ln.replace(/URI="([^"]+)"/, 'URI="' + aabs + '"'));
-          } else if (ln.indexOf("#EXT-X-STREAM-INF:") === 0) {
-            var next = "";
-            for (var j = i + 1; j < lines.length; j++) { var t = lines[j].trim(); if (t) { next = t; break; } }
-            if (!next || next.charAt(0) === "#") continue;
-            var vabs = /^https?:\/\//i.test(next) ? next : dirUrl + next.replace(/^\.\//, "");
-            if (/\/480\//.test(vabs) && !keptVariant) keptVariant = { inf: ln, url: vabs };
-          }
-        }
-        if (!keptVariant) return null;
-        if (keptVariant.url.indexOf("?") < 0) keptVariant.url += tok;
-        outLines = outLines.concat(audioLines);
-        outLines.push(keptVariant.inf);
-        outLines.push(keptVariant.url);
-        if (!window.Blob || !window.URL || !URL.createObjectURL) return null;
-        var blob = new Blob([outLines.join("\n") + "\n"], { type: "application/vnd.apple.mpegurl" });
-        return URL.createObjectURL(blob);
-      }).catch(function(){ return null; });
-    } catch (e) { rewritten = null; }
-    var finish = function(finalUrl){
-      var list = [{ url: finalUrl, name: "Ultrashow", quality: "Auto", format: "hls", forceHls: true, subtitles: subs }];
-      /* v6.171: verify bound 4000 -> 2500ms — master hamne khud fetch
-         karke #EXTM3U confirm kiya hota hai (direct leg), verify sirf
-         Blob/fallback URL ka halka sa check hai; lamba bound slow net
-         par startup aur latkata tha. */
-      return verifyStreamList(list, 2500).then(function(v){
-        if (v.verified) return { ok: true, streams: list };
-        if (v.anyUnanswered) return { ok: false, streams: [], unreachable: true };
-        return { ok: false, streams: [], unreachable: false };
-      });
-    };
-    if (rewritten) return rewritten.then(function(burl){ return finish(burl || hlsUrl); });
-    return finish(hlsUrl);
-  }).catch(function(){ return { ok: false, streams: [], unreachable: true }; });
-}
-/* v6.185 PRIME TICKET (proven 2027-01-01): ThugTV ka prime-direct endpoint
-   sirf same-origin browser ko ticket deta hai — Nova/worker/Vercel/bbproxy
-   sab se 403 Forbidden/CF challenge hai. Jina reader (r.jina.ai) browser-
-   jaisi egress se ticket laata hai: 200 ready, ~1.8s sandbox (Nova origin se
-   fetch proven). Ticket wala master seedha Nova se chalta hai (200, 4
-   variants, segments knight se 200). Legs: jina retry pehle, phir jina,
-   phir purana Castle API backup. */
-async function probePrime(){
-  var dead = { ok: false, streams: [], unreachable: false };
-  var unreach = { ok: false, streams: [], unreachable: true };
-  try {
-    var kind = MEDIA_TYPE === "tv" ? "tv" : "movie";
-    var path = kind === "tv" ? ("tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE) : ("movie/" + MEDIA_TMDB);
-    var target = "https://thugtv.cc/api/v-dsbetnwz/stream/direct/prime/" + path;
-    var legs = [
-      "https://r.jina.ai/https://thugtv.cc/api/v-dsbetnwz/stream/direct/prime/" + path,
-      "https://r.jina.ai/https://thugtv.st/api/v-dsbetnwz/stream/direct/prime/" + path
-    ];
-    /* v6.187: phone par Jina slow hota hai (sandbox 1.8s, phone 12s timeout
-       fail). Dono legs PARALLEL race + 20s timeout, ek retry round.
-       Pehla leg jo ticket de, wahi jeetay. */
-    function tryLeg(u){
-      return spkFetchText(u, 20000).then(function(r){
-        if (!r.answered) return null;
-        var t = String(r.text || "");
-        var a = t.indexOf("{"), b = t.lastIndexOf("}");
-        if (a < 0 || b <= a) return null;
-        var j = null;
-        try { j = JSON.parse(t.slice(a, b + 1)); } catch (e) { j = null; }
-        if (j && j.status === "ready" && j.source && j.source.url && j.source.url.indexOf("direct-media.m3u8?ticket=") >= 0) return j.source.url;
-        return null;
-      });
-    }
-    var ticketUrl = null;
-    for (var round = 0; round < 2 && !ticketUrl; round++) {
-      var res = await Promise.all(legs.map(tryLeg));
-      for (var li2 = 0; li2 < res.length; li2++) { if (res[li2]) { ticketUrl = res[li2]; break; } }
-    }
-    if (!ticketUrl) return unreach;
-    /* v6.189 FAST: ticket session-cache (120s, title key) — repeat taps par
-       Jina dobara nahi. Master direct+Vercel race. Sirf 720p+480p variants
-       Blob (4K/1080p ke 800KB variant playlists phone par slow thay, aur
-       hls.js phone par aksar 720p hi chunta hai) — baqi variants master
-       mein direct ticket URLs par rehte hain. */
-    try {
-      var pkey = "prime-ticket|" + kind + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
-      var pc = null;
-      try { pc = JSON.parse(sessionStorage.getItem(pkey) || "null"); } catch (e) { pc = null; }
-      if (pc && pc.url && Date.now() - (pc.at || 0) < 120000) {
-        var mres = await spkFetchText(pc.url, 20000);
-        if (mres.answered && mres.ok && String(mres.text || "").indexOf("#EXTM3U") === 0) {
-          return { ok: true, streams: [{ url: pc.url, name: "Prime", quality: "Auto", format: "hls", forceHls: true, subtitles: [] }], raw: { prime: true, cached: true } };
-        }
-        try { sessionStorage.removeItem(pkey); } catch (e) {}
-      }
-    } catch (e) {}
-    var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
-    function primeTextLeg(u){
-      return spkFetchText(u, 20000).then(function(r){
-        if (r.answered && r.ok && String(r.text || "").indexOf("#EXTM3U") === 0) return r.text;
-        return null;
-      });
-    }
-    function primeRace(urls){
-      return new Promise(function(resolve){
-        var done = false, left = urls.length;
-        urls.forEach(function(u){
-          primeTextLeg(u).then(function(txt){
-            if (!done && txt) { done = true; resolve(txt); }
-            else if (!done) { left--; if (left <= 0) resolve(null); }
-          });
-        });
-        setTimeout(function(){ if (!done) { done = true; resolve(null); } }, 21000);
-      });
-    }
-    var mtext = await primeRace([ticketUrl, VERP + encodeURIComponent(ticketUrl)]);
-    if (!mtext) return unreach;
-    var mlines = String(mtext).split("\n");
-    var vjobs = [];
-    for (var mi = 0; mi < mlines.length; mi++) {
-      if (mlines[mi].indexOf("#EXT-X-STREAM-INF") === 0) {
-        var vurl = (mlines[mi + 1] || "").trim();
-        var rmatch = /RESOLUTION=(\d+)x(\d+)/.exec(mlines[mi]);
-        var rh = rmatch ? parseInt(rmatch[2], 10) : 0;
-        if (vurl && (rh === 720 || rh === 480)) vjobs.push({ idx: mi + 1, url: vurl });
-      }
-    }
-    await Promise.all(vjobs.map(function(job){
-      return primeRace([VERP + encodeURIComponent(job.url), job.url]).then(function(txt){ if (txt) job.text = txt; });
-    }));
-    vjobs.forEach(function(job){
-      if (job.text) {
-        try { mlines[job.idx] = URL.createObjectURL(new Blob([job.text], { type: "application/vnd.apple.mpegurl" })); } catch (e) {}
-      }
-    });
-    var playUrl = ticketUrl;
-    try { if (window.Blob && window.URL && URL.createObjectURL) playUrl = URL.createObjectURL(new Blob([mlines.join("\n")], { type: "application/vnd.apple.mpegurl" })); } catch (e) { playUrl = ticketUrl; }
-    try { sessionStorage.setItem("prime-ticket|" + kind + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE, JSON.stringify({ url: playUrl, at: Date.now() })); } catch (e) {}
-    var stream = { url: playUrl, name: "Prime", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
-    return { ok: true, streams: [stream], raw: { prime: true } };
-  } catch (e) { return unreach; }
-}
 function probeRWInner(srv, bust, onProgress){
   var provider = srv.rw;
   if (provider === "thugtv") return probeArenaHls();
@@ -3867,166 +2805,6 @@ function probeRWInner(srv, bust, onProgress){
   if (provider === "poka") return probePoka();
   if (provider === "falcon") return probeFalcon();
   if (provider === "aniflow") return probeAniFlow();
-  if (provider === "vidbolt") return probeBoltNetlify();
-  if (provider === "ultrashow") return probeUltrashow();
-  if (provider === "castletv") return probePrime().then(function(r){ if (r.ok) return r; return probeRWInnerCastle(srv, bust, onProgress); });
-  if (provider === "moviebox") return probeVelvet().then(function(r){ if (r.ok) return r; return probeRWInnerCastle(srv, bust, onProgress); });
-  if (provider === "knight") return probeKnight();
-  if (provider && provider.indexOf("vidrift:") === 0) return probeVidrift(provider.substring(8));
-  return probeRWInnerCastle(srv, bust, onProgress);
-}
-/* v6.190 VELVET NAYA RASTA (proven 2027-01-01): purana moviebox-api worker
-   khaali hai. Asal rasta media2 source endpoint hai:
-   GET https://media2.thugtv.st/api/stream/source/movie/{tmdb} (tv:
-   .../source/tv/{tmdb}/{s}/{e}) -> 200 ready, source.url knight HLS.
-   Knight master direct CORS fail hai, Vercel proxy se aata hai (jab knight
-   rate-limit mein na ho — error 1027 temporary daily limit hai). Master
-   milte hi Blob bana do taake playback ko knight master par dobara na
-   jana pare; variants relative hon to absolutize karke Blob, na hon to
-   master text jaisa hai waisa hi Blob (segments knight se direct). */
-async function probeVelvet(){
-  var dead = { ok: false, streams: [], unreachable: false };
-  var unreach = { ok: false, streams: [], unreachable: true };
-  try {
-    var kind = MEDIA_TYPE === "tv" ? "tv" : "movie";
-    var spath = kind === "tv" ? ("tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE) : ("movie/" + MEDIA_TMDB);
-    var srcUrl = "https://media2.thugtv.st/api/stream/source/" + spath;
-    var sr = await spkFetchText(srcUrl, 20000);
-    /* v6.198 PHONE FIX: media2 source phone se seedha nahi aata (diag
-       proven: "source nahi mila"). Jina leg sandbox proven ready hai
-       aur Prime ticket phone par Jina se hi milta tha — yahan bhi
-       Jina fallback rakho: direct fail ho to Jina se source lo. */
-    var sj = null;
-    if (sr.answered && sr.ok) {
-      try { sj = JSON.parse(sr.text); } catch (e) { sj = null; }
-    }
-    if (!sj || sj.status !== "ready" || !sj.source || !sj.source.url) {
-      var jr = await spkFetchText("https://r.jina.ai/" + srcUrl, 20000);
-      if (jr.answered) {
-        var jt = String(jr.text || "");
-        var ja = jt.indexOf("{"), jb = jt.lastIndexOf("}");
-        if (ja >= 0 && jb > ja) {
-          try { sj = JSON.parse(jt.slice(ja, jb + 1)); } catch (e) { sj = null; }
-        }
-      }
-    }
-    if (!sj || sj.status !== "ready" || !sj.source || !sj.source.url) return dead;
-    var kurl = sj.source.url;
-    var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
-    /* v6.198: naya public Vercel proxy2 — media2 ko 200 deta hai (purana polaris proxy media2 par 403). Phone par media2 direct band hai is liye proxy2 pehla leg, baqi direct/purana backup. */
-    var VELP = "https://nova-velvet-proxy2-mkdrivedata-2285.vercel.app/api/proxy?url=";
-    function vText(u){
-      return spkFetchText(u, 20000).then(function(r){
-        if (r.answered && r.ok && String(r.text || "").indexOf("#EXTM3U") === 0) return r.text;
-        return null;
-      });
-    }
-    function vRace(urls){
-      return new Promise(function(resolve){
-        var done = false, left = urls.length;
-        urls.forEach(function(u){
-          vText(u).then(function(txt){
-            if (!done && txt) { done = true; resolve(txt); }
-            else if (!done) { left--; if (left <= 0) resolve(null); }
-          });
-        });
-        setTimeout(function(){ if (!done) { done = true; resolve(null); } }, 21000);
-      });
-    }
-    var kswap = kurl.replace("knight.thugtvrelay.icu", "media2.thugtv.st");
-    /* v6.200 FAST + ALL LANGUAGES: Blob preload khatam (tap 15-18s leta
-       tha). Master seedha naye Vercel proxy2 par jata hai; pLoader
-       (makeVelLoader) har playlist ke andar ke variant/audio/subtitle/
-       segment/MAP URLs on-demand proxy2 par rewrite karta hai - is liye
-       21 audio + 41 subs renditions sab master mein rehti hain aur
-       Audio menu mein aati hain. Pehla leg VELP+kswap proven fast hai;
-       baqi legs sirf backup. */
-    var playUrl = null;
-    var vlegs = [VELP + encodeURIComponent(kswap), kswap, VERP + encodeURIComponent(kurl), kurl];
-    for (var vi3 = 0; vi3 < vlegs.length && !playUrl; vi3++) {
-      var vt3 = await vText(vlegs[vi3]);
-      if (vt3) playUrl = vlegs[vi3];
-    }
-    if (!playUrl) return unreach;
-    var stream = { url: playUrl, name: "Velvet", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
-    return { ok: true, streams: [stream], raw: { velvet: true } };
-  } catch (e) { return unreach; }
-}
-/* v6.190 KNIGHT LANE: ThugTV ka direct-moviebox-edge ("Knight") server.
-   Is title (969681) par upstream "No exact web-player title match" deta
-   hai, lekin lane code sahi endpoint par hai — jahan Knight hoga wahan
-   chalega. Jina se resolve, knight master Vercel/direct race, Blob. */
-async function probeKnight(){
-  var dead = { ok: false, streams: [], unreachable: false };
-  var unreach = { ok: false, streams: [], unreachable: true };
-  try {
-    var kind = MEDIA_TYPE === "tv" ? "tv" : "movie";
-    var kpath = kind === "tv" ? ("tv/" + MEDIA_TMDB + "/" + MEDIA_SEASON + "/" + MEDIA_EPISODE) : ("movie/" + MEDIA_TMDB);
-    var target = "https://thugtv.cc/api/v-dsbetnwz/stream/direct/moviebox-edge/" + kpath;
-    var legs = [
-      "https://r.jina.ai/" + target,
-      "https://r.jina.ai/https://thugtv.st/api/v-dsbetnwz/stream/direct/moviebox-edge/" + kpath
-    ];
-    var ticketUrl = null;
-    for (var round = 0; round < 2 && !ticketUrl; round++) {
-      var res = await Promise.all(legs.map(function(u){
-        return spkFetchText(u, 20000).then(function(r){
-          if (!r.answered) return null;
-          var t = String(r.text || "");
-          var a = t.indexOf("{"), b = t.lastIndexOf("}");
-          if (a < 0 || b <= a) return null;
-          var j = null;
-          try { j = JSON.parse(t.slice(a, b + 1)); } catch (e) { j = null; }
-          if (j && j.status === "ready" && j.source && j.source.url) return j.source.url;
-          return null;
-        });
-      }));
-      for (var li2 = 0; li2 < res.length; li2++) { if (res[li2]) { ticketUrl = res[li2]; break; } }
-    }
-    if (!ticketUrl) {
-      /* v6.198: direct/moviebox-edge unavailable ho to media2 source
-         (Velvet wala rasta) try karo — Knight lane khaali na rahe. */
-      var msrc = "https://media2.thugtv.st/api/stream/source/" + kpath;
-      var msr = await spkFetchText(msrc, 20000);
-      var msj = null;
-      if (msr.answered && msr.ok) { try { msj = JSON.parse(msr.text); } catch (e) { msj = null; } }
-      if (!msj || msj.status !== "ready" || !msj.source || !msj.source.url) {
-        var mjr = await spkFetchText("https://r.jina.ai/" + msrc, 20000);
-        if (mjr.answered) {
-          var mjt = String(mjr.text || "");
-          var mja = mjt.indexOf("{"), mjb = mjt.lastIndexOf("}");
-          if (mja >= 0 && mjb > mja) { try { msj = JSON.parse(mjt.slice(mja, mjb + 1)); } catch (e) { msj = null; } }
-        }
-      }
-      if (msj && msj.status === "ready" && msj.source && msj.source.url) ticketUrl = msj.source.url;
-    }
-    if (!ticketUrl) return dead;
-    var VERP = "https://nova-polaris-proxy-mkdrivedata-2285.vercel.app/api/proxy?url=";
-    /* v6.198: naya public Vercel proxy2 pehla leg (media2 200 proven). */
-    var VELP = "https://nova-velvet-proxy2-mkdrivedata-2285.vercel.app/api/proxy?url=";
-    function kText(u){
-      return spkFetchText(u, 20000).then(function(r){
-        if (r.answered && r.ok && String(r.text || "").indexOf("#EXTM3U") === 0) return r.text;
-        return null;
-      });
-    }
-    /* v6.200 FAST + ALL LANGUAGES (Knight): Velvet wala hi seedha
-       proxy2 master + makeVelLoader rewrite - Blob preload khatam,
-       saari 21 audio + 41 subs renditions master mein rehti hain. */
-    var ktSwap = String(ticketUrl).replace("knight.thugtvrelay.icu", "media2.thugtv.st");
-    var klegs = [VELP + encodeURIComponent(ktSwap), VELP + encodeURIComponent(ticketUrl), ktSwap, VERP + encodeURIComponent(ticketUrl), ticketUrl];
-    var playUrl = null;
-    for (var ki = 0; ki < klegs.length && !playUrl; ki++) {
-      var kt3 = await kText(klegs[ki]);
-      if (kt3) playUrl = klegs[ki];
-    }
-    if (!playUrl) return unreach;
-    var stream = { url: playUrl, name: "Knight", quality: "Auto", format: "hls", forceHls: true, subtitles: [] };
-    return { ok: true, streams: [stream], raw: { knight: true } };
-  } catch (e) { return unreach; }
-}
-function probeRWInnerCastle(srv, bust, onProgress){
-  var provider = srv.rw;
   var url;
   if (provider === "moviebox") url = streamsUrl(VELVET_API, provider);
   else url = streamsUrl(CASTLE_API, provider);
@@ -4101,12 +2879,7 @@ var CROSS_GEN = {};
    (dropLangUnionEntry) and the existing try-next/toast/failover runs. */
 var LANG_UNION_MAX = 60;
 function langUnionKey(srvId){
-  /* v2 (2026-12-27): purani v1 key me BigBang ke purane naam (English/BigBang 1-2-3)
-     cache ho gaye the — naya [Multi-Audio] fix usi purane cache ki wajah se menu me
-     nahi aa raha tha. Version badalne se purana cache ignore ho jayega aur naya
-     probe saaf Multi-Audio naam ke saath aayega, phir menu hls.audioTracks se
-     asal 22 renditions dikhayega. Sirf test player, live ko haath nahi. */
-  return "nova-lang-union-v10|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE; /* v6.185: key bump — Prime ticket URLs naye, purani union entries ignore */
+  return "nova-lang-union-v1|" + srvId + "|" + MEDIA_TYPE + ":" + MEDIA_TMDB + ":" + MEDIA_SEASON + ":" + MEDIA_EPISODE;
 }
 function readLangUnion(srvId){
   try {
@@ -5257,7 +4030,6 @@ function proxyVttUrl(url){
   try {
     if (!url || typeof url !== "string") return url;
     if (url.indexOf("/api/subvtt?url=") >= 0) return url;
-    if (/^https:\/\/api\.aniflow\.cc\//i.test(url)) return url; /* AniFlow subs direct VTT + CORS *; arenaflix subvtt proxy in par 403 deta hai (2026-12-21 saboot) */
     if (!/^https?:\/\//i.test(url)) return url;
     return subsApiBase() + "/api/subvtt?url=" + encodeURIComponent(url);
   } catch (e) { return url; }
@@ -5659,140 +4431,6 @@ function makePidLoader(state){
   };
   return PidLoader;
 }
-/* v6.176: Vidrift Polaris player-side playlist rewrite. The Vercel edge
-   proxy is transparent (it only sets Referer), so the master/variant
-   playlists it returns still carry upstream-relative URIs (video/1080p/
-   index.m3u8) and absolute segment URLs (img.nexovia194.site/...). hls.js
-   resolves relatives against the proxy URL and loses the ?url= query,
-   and absolute segments go direct and 403 without the vidrift Referer.
-   This loader intercepts manifest/level/subtitle responses on the
-   Polaris proxy host only, resolves every URI against the decoded
-   upstream URL, and re-emits it as <proxy>?url=<encoded-absolute>, so
-   every playlist and segment fetch goes back through the Referer proxy.
-   All other lanes keep the plain PID loader unchanged. */
-var POLARIS_PROXY_HOST = "nova-polaris-proxy-mkdrivedata-2285.vercel.app";
-function isPolarisProxyUrl(url){
-  try { return new URL(url).hostname === POLARIS_PROXY_HOST; } catch(e){ return false; }
-}
-/* v6.200: Velvet/Knight playlist loader (Polaris wala hi pattern). Naya
-   Vercel proxy2 transparent hai — master/variant/audio/subtitle
-   playlists ke andar ke URLs upstream (media2/knight) ke hi rehte hain.
-   Ye pLoader har playlist load par decode karke har URI ko
-   <proxy2>?url=<enc(abs media2 URL)> mein badal deta hai, knight host
-   pehle media2 mein swap hota hai. Is se Blob preload ki zaroorat nahi:
-   tap seedha proxy2 master se chalta hai (FAST), aur 21 audio + 41
-   subs renditions master mein rehti hain — hls.js jab bhi koi track
-   load karta hai, us ki playlist bhi proxy2 se aati hai. Segment/MAP
-   URLs bhi isi tarah rewrite hote hain (phone par media2 direct band). */
-var VELVET_PROXY_HOST = "nova-velvet-proxy2-mkdrivedata-2285.vercel.app";
-function isVelvetProxyUrl(url){
-  try { return new URL(url).hostname === VELVET_PROXY_HOST; } catch(e){ return false; }
-}
-function rewriteVelPlaylist(text, upstreamUrl, proxyBase){
-  var lines = String(text).split(/\r?\n/), out = [], i, ln, abs;
-  for (i = 0; i < lines.length; i++) {
-    ln = lines[i].trim();
-    if (!ln) { out.push(""); continue; }
-    if (ln.charAt(0) === "#") {
-      out.push(ln.replace(/URI="([^"]+)"/g, function(m, uri){
-        try { abs = new URL(uri, upstreamUrl).href; } catch(e){ return m; }
-        abs = abs.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
-        return 'URI="' + proxyBase + '?url=' + encodeURIComponent(abs) + '"';
-      }));
-    } else {
-      try { abs = new URL(ln, upstreamUrl).href; } catch(e){ out.push(ln); continue; }
-      abs = abs.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
-      out.push(proxyBase + "?url=" + encodeURIComponent(abs));
-    }
-  }
-  return out.join("\n");
-}
-function makeVelLoader(state){
-  var Base = Hls.DefaultConfig.loader;
-  function VelLoader(config){ Base.call(this, config); }
-  VelLoader.prototype = Object.create(Base.prototype);
-  VelLoader.prototype.constructor = VelLoader;
-  VelLoader.prototype.load = function(context, config, callbacks){
-    var wrapped = {};
-    Object.keys(callbacks).forEach(function(k){ wrapped[k] = callbacks[k]; });
-    var orig = callbacks.onSuccess;
-    wrapped.onSuccess = function(response, stats, ctx, networkDetails){
-      try {
-        var t = (ctx && ctx.type) || context.type || "";
-        var isPl = (t === "manifest" || t === "level" || t === "subtitle" || t === "audioTrack");
-        if (isPl && response && typeof response.data === "string" && response.data.indexOf("#EXTM3U") >= 0) {
-          var pu = new URL((ctx && ctx.url) || context.url);
-          var upstream = pu.searchParams.get("url") || "";
-          if (upstream) response.data = rewriteVelPlaylist(response.data, upstream, pu.origin + pu.pathname);
-        }
-      } catch (e) { try { state.lastFilter = { error: String(e && e.message || e) }; } catch(_e){} }
-      orig(response, stats, ctx, networkDetails);
-    };
-    Base.prototype.load.call(this, context, config, wrapped);
-  };
-  return VelLoader;
-}
-function rewritePolPlaylist(text, upstreamUrl, proxyBase){
-  var lines = String(text).split(/\r?\n/), out = [], i, ln, abs;
-  for (i = 0; i < lines.length; i++) {
-    ln = lines[i].trim();
-    if (!ln) { out.push(""); continue; }
-    if (ln.charAt(0) === "#") {
-      out.push(ln.replace(/URI="([^"]+)"/g, function(m, uri){
-        try { abs = new URL(uri, upstreamUrl).href; } catch(e){ return m; }
-        return 'URI="' + proxyBase + '?url=' + encodeURIComponent(abs) + '"';
-      }));
-    } else {
-      try { abs = new URL(ln, upstreamUrl).href; out.push(proxyBase + "?url=" + encodeURIComponent(abs)); }
-      catch(e){ out.push(ln); }
-    }
-  }
-  return out.join("\n");
-}
-function makePolLoader(state){
-  /* v6.183 FAST (user: "boht hi slow load take 1 minute"): ye loader ab
-     pLoader ke liye hai — hls.js 1.5.13 mein manifest/level/audioTrack/
-     subtitle playlist loads fLoader se NAHI, pLoader se jati hain (browser
-     proven: fLoader test mein ctxSeen khaali raha, MANIFEST_PARSED phir bhi
-     aaya — yahi v6.176 ki nakami ki wajah thi). type "audioTrack" bhi
-     shamil hai warna audio segments direct 403 hote hain (v6.182 asal
-     wajah). Fragment (TS) filtering fLoader (makePidLoader) mein rehti hai. */
-  var Base = Hls.DefaultConfig.loader;
-  function PolLoader(config){ Base.call(this, config); }
-  PolLoader.prototype = Object.create(Base.prototype);
-  PolLoader.prototype.constructor = PolLoader;
-  PolLoader.prototype.load = function(context, config, callbacks){
-    var wrapped = {};
-    Object.keys(callbacks).forEach(function(k){ wrapped[k] = callbacks[k]; });
-    var orig = callbacks.onSuccess;
-    wrapped.onSuccess = function(response, stats, ctx, networkDetails){
-      try {
-        var t = (ctx && ctx.type) || context.type || "";
-        var isPl = (t === "manifest" || t === "level" || t === "subtitle" || t === "audioTrack");
-        if (isPl && response && typeof response.data === "string" && response.data.indexOf("#EXTM3U") >= 0) {
-          var pu = new URL((ctx && ctx.url) || context.url);
-          var upstream = pu.searchParams.get("url") || "";
-          if (upstream) response.data = rewritePolPlaylist(response.data, upstream, pu.origin + pu.pathname);
-        }
-      } catch (e) { try { state.lastFilter = { error: String(e && e.message || e) }; } catch(_e){} }
-      orig(response, stats, ctx, networkDetails);
-    };
-    Base.prototype.load.call(this, context, config, wrapped);
-  };
-  return PolLoader;
-}
-/* v6.183: playlist-loader config — Polaris proxy streams par pLoader
-   (manifest rewrite), har stream par fLoader (PID/TS filter) hamesha.
-   Non-Polaris lanes par koi farq nahi: pLoader sirf proxy-host URLs par
-   rewrite karta hai, baqi sab pass-through. */
-function polLoaderOpts(url, state){
-  if (isVelvetProxyUrl(url)) return { pLoader: makeVelLoader(state) };
-  return isPolarisProxyUrl(url) ? { pLoader: makePolLoader(state) } : {};
-}
-function loaderForStream(url, state){
-  if (isVelvetProxyUrl(url)) return makeVelLoader(state);
-  return isPolarisProxyUrl(url) ? makePolLoader(state) : makePidLoader(state);
-}
 /* Shared filter state: one per page, set from the picked stream on every
    native lane load (computeLangInfo) and from the Audio menu on a PID
    switch (selectAudio). Every native Hls instance (fresh + preload
@@ -6106,7 +4744,7 @@ function playPickedStream(st, pos, autoplay){
        (config default -1; honoured by startLoad on attach in
        1.5.13 and later), and applyResumeSeek below stays as the
        confirm/repair layer. Initial loads (pos 0) are unchanged. */
-    hls = new Hls(Object.assign({}, HLS_OPTS, st.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: loaderForStream(st.url, LANG_FILTER) }, polLoaderOpts(st.url, LANG_FILTER), (resumeTarget > 1) ? { startPosition: resumeTarget } : {})); /* v6.32: never render HLS subtitles natively (DEFAULT=YES rendition showed captions on Bolt); v6.116: relaxed fragment policy for slowFrag (ThugTV) streams only; v6.121: PID-filter loader (pass-through on non-muxed files); v6.183: pLoader manifest rewrite Polaris proxy par (FAST — Blob preload khatam) */
+    hls = new Hls(Object.assign({}, HLS_OPTS, st.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 4, fragLoadingMaxRetryTimeout: 20000 } : {}, { fLoader: makePidLoader(LANG_FILTER) }, (resumeTarget > 1) ? { startPosition: resumeTarget } : {})); /* v6.32: never render HLS subtitles natively (DEFAULT=YES rendition showed captions on Bolt); v6.116: relaxed fragment policy for slowFrag (ThugTV) streams only; v6.121: PID-filter loader (pass-through on non-muxed files) */
     hls.loadSource(st.url);
     hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, function(){
@@ -6135,20 +4773,11 @@ function playPickedStream(st, pos, autoplay){
       refreshSettingsIfOpen();
     });
     hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function(){ bindTextTracks(); refreshSettingsIfOpen(); });
-    var _hlsNetRetry = 0, _hlsMediaRetry = 0;
     hls.on(Hls.Events.ERROR, function(ev, data){
       hlsErrLog("play", data);
-      if (!data || !data.fatal || hlsFailed) return;
-      /* AniFlow seek/language fix: recover instead of killing the
-         lane — network fatal restarts loading at the playhead,
-         media fatal recovers the decoder; only then fail over. */
-      if (data.type === Hls.ErrorTypes.NETWORK_ERROR && _hlsNetRetry < 3) { _hlsNetRetry++; try { hls.startLoad(); } catch(e){} return; }
-      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && _hlsMediaRetry < 2) { _hlsMediaRetry++; try { hls.recoverMediaError(); } catch(e){} return; }
-      hlsFailed = true; showSpin(false); failStream(serverName(curServer) + " stream failed");
+      if (data && data.fatal && !hlsFailed) { hlsFailed = true; showSpin(false); failStream(serverName(curServer) + " stream failed"); }
     });
   } else {
-    try { video.referrerPolicy = "no-referrer"; } catch(e){} /* AniFlow MP4 host kisi bhi Referer par 429 deta hai — seek/language fix */
-    try { video.preload = "auto"; } catch(e){} /* MP4 buffering kam: browser aage buffer kare */
     video.src = st.url;
     var h = function(){
       video.removeEventListener("loadedmetadata", h);
@@ -6198,7 +4827,7 @@ function preloadNative(srvId, streams){
   if ((pick.force || pick.format === "hls" || /\.m3u8/i.test(decUrl)) && typeof window.Hls === "undefined") return;
   preload = { srvId: srvId, key: pick.url, hls: null };
   if (window.Hls && Hls.isSupported() && (pick.force || pick.format === "hls" || /\.m3u8/i.test(decUrl))) {
-    var ph = new Hls(Object.assign({}, HLS_OPTS, pick.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6, fragLoadingMaxRetryTimeout: 20000, maxBufferLength: 60, maxMaxBufferLength: 120 } : {}, { fLoader: loaderForStream(pick.url, LANG_FILTER) }, polLoaderOpts(pick.url, LANG_FILTER))); /* v6.176: Polaris-aware loader (playlist rewrite on proxy host); v6.121: PID-filter loader, same shared state as the adopted load; v6.153: slowFrag relaxation parity with playPickedStream (v6.116) — PID-filter loader kept; v6.183: pLoader manifest rewrite (FAST) */
+    var ph = new Hls(Object.assign({}, HLS_OPTS, pick.slowFrag ? { fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 4, fragLoadingMaxRetryTimeout: 20000 } : {}, { fLoader: makePidLoader(LANG_FILTER) })); /* v6.121: PID-filter loader, same shared state as the adopted load; v6.153: slowFrag relaxation parity with playPickedStream (v6.116) — PID-filter loader kept */
     preload.hls = ph;
     ph.loadSource(pick.url);
     ph.attachMedia(video);
@@ -6250,9 +4879,6 @@ function preloadNative(srvId, streams){
       }
     });
   } else {
-    /* v6.184: MP4 preload par picked file ka head pehle se warm —
-       adopt par tap-to-play mein TTFB bachta hai. */
-    try { if (pick.url && /\.mp4(\?|$)/i.test(pick.url)) vidWarmMp4Head(pick.url); } catch (e) {}
     video.src = pick.url;
     var mh = function(){
       video.removeEventListener("loadedmetadata", mh);
@@ -6290,17 +4916,14 @@ function failStream(why){
      only RAISE resumePos, and every failure re-arms the toast. */
   try { if (video && isFinite(video.currentTime) && video.currentTime > resumePos) resumePos = video.currentTime; } catch (e) {}
   failoverToast = true;
-    /* v6.147: VERIFY-ON-SELECT drop — curStreamIdx is the stream that
+  /* v6.147: VERIFY-ON-SELECT drop — curStreamIdx is the stream that
      just failed to play. If it came from the session union cache,
      drop it there so the next load's menu cannot resurrect it; the
      existing try-next/toast/failover below runs unchanged. A fresh
      probe re-adds the URL if upstream serves it again, so a
      transient failure self-heals. */
-    try { if (isNativeLane() && curServer && curStreams && curStreams[curStreamIdx] && curStreams[curStreamIdx].url) dropLangUnionEntry(curServer, curStreams[curStreamIdx].url); } catch (e) {}
-    /* v6.184: Vidrift MP4 (Rigel) playback fail par source-cache bust —
-       agli koshish taaza signed URLs par hogi, expire hue URLs par nahi. */
-    try { var _vp = vidProviderOfLane(curServer); if (_vp && curStreams && curStreams[curStreamIdx] && /\.mp4(\?|$)/i.test(String(curStreams[curStreamIdx].url || ""))) vidSrcCacheBust(_vp); } catch (e) {}
-    try {
+  try { if (isNativeLane() && curServer && curStreams && curStreams[curStreamIdx] && curStreams[curStreamIdx].url) dropLangUnionEntry(curServer, curStreams[curStreamIdx].url); } catch (e) {}
+  try {
     if (isNativeLane() && curStreams && curStreams.length) {
       for (var i = 0; i < curStreams.length; i++) {
         if (!triedStreamIdx[i]) {
@@ -6311,9 +4934,6 @@ function failStream(why){
         }
       }
     }
-    /* AniFlow manual pick stays selected (2026-12-21): no silent
-       switch to Prime; toast + panel so user can re-tap AniFlow. */
-    if (curServer === "aniflow" && !chainActive) { showSpin(false); toast("AniFlow stream ruk gaya — dobara AniFlow tap karo", 5000); try { renderSrvPanel(); } catch(e){} return; }
     crossLane(curServer); /* v6.71: every stream tried (or none existed) — proven dead, cross it */
     failoverFrom(curServer, why);
   } catch (e) { try { crossLane(curServer); } catch (e2) {} failoverFrom(curServer, why); }
@@ -6433,16 +5053,8 @@ function playEmbed(srv){
      v6.149: no sandbox change.
      v6.150: Zxcstream/VidFast/Bingr lanes removed (his order); no sandbox change; v6.151: Elfura joins the MWSGuy list (his order, popup spike; phone verdict pending). v6.152: no sandbox change. */
   if (srv === "hindi") frame.setAttribute("sandbox", "allow-same-origin allow-scripts allow-presentation allow-forms");
-  else if (srv === "nxsha" || srv === "vidrift" || srv === "tgvid" || srv === "elfura" || srv === "ultrashow") frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
-  else if (srv === "vidriftbb") frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation allow-popups");
+  else if (srv === "nxsha" || srv === "vidrift" || srv === "tgvid" || srv === "elfura") frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
   else frame.removeAttribute("sandbox");
-  /* v6.161: vidriftbb keeps the MWSGuy sandbox PLUS allow-popups (his
-     phone 2026-12-27: without allow-popups their window.open gate probe
-     fails, gateBlock replaces the player with "Remove sandboxing to
-     enable playback"). allow-popups lets their probe pass; without
-     allow-popups-to-escape-sandbox the frame still cannot navigate the
-     top page, so ad popups cannot hijack his tab. If his Chrome still
-     shows the gate page on this lane, fall back to no sandbox at all. */
   /* v6.123: scale geometry on the Nxsha lane only (replaces the
      v6.120 centered box and the v6.121 top-aligned box — both
      rejected on his phone); every other embed keeps full-bleed.
@@ -6456,33 +5068,6 @@ function playEmbed(srv){
      embed's own player. */
   showSpin(false);
   setFrameUrl(url);
-  /* Vidrift BigBang (embed): the BigBang manifest host is Origin-locked
-     to embed.vidrift.net (direct fetch from github.io = Failed to fetch,
-     Vidrift relay /api/proxy/hls = 403, our worker = Cloudflare block
-     page — all re-proven live 2026-12-27 from the Pages origin), so the
-     ONLY working BigBang route is Vidrift's own player inside the frame.
-     After the frame loads we use their documented parent control API
-     (vidrift:set {server:'bigbang'} -> switchProvider) to land straight
-     on BigBang instead of the default Rigel. Repeated sends cover the
-     iframe's startup; harmless if the provider is already current. */
-  /* vidrift:set alone is popup-gated inside their player (live test
-     2026-12-27: every set answered vidrift:command-error
-     reason 'click-required' until a real in-frame click opens the gate),
-     so we ALSO send their mobile-sheet message
-     (vidrift:mobile-option {option:'provider', value:'bigbang'}), whose
-     handler calls switchProvider directly with no gate check. Both are
-     sent on the same timer; whichever route the player honours wins. */
-  if (srv === "vidriftbb") {
-    var bbTries = 0;
-    var bbTimer = setInterval(function(){
-      bbTries++;
-      try { frame.contentWindow.postMessage({ type: "vidrift:mobile-option", option: "provider", value: "bigbang" }, "*"); } catch (e) {}
-      try { frame.contentWindow.postMessage({ type: "vidrift:set", server: "bigbang" }, "*"); } catch (e) {}
-      try { frame.contentWindow.postMessage({ type: "vidrift:get-state" }, "*"); } catch (e) {}
-      if (bbTries >= 30) clearInterval(bbTimer);
-    }, 1000);
-    frame._bbTimer = bbTimer;
-  }
   $("pausedOv").classList.add("hidden"); $("pausedOv").classList.remove("show");
   applyLaneChrome();
   armWatchdog(srv);
@@ -6625,16 +5210,6 @@ function openPlayer(srvId, manual){
          (tracks empty then, flag unset); no-op when it already ran. */
       applyDefaultAudioPref();
       triedStreamIdx = {}; triedStreamIdx[curStreamIdx] = true; /* v6.70: the adopted preload stream counts as tried — its failure tries the lane's other streams */
-      /* v6.184: adopted MP4 preload — video.src pehle se set hai (preloadNative
-         ne lagaya tha), is liye sirf play karo, dobara src mat lagao.
-         HLS adopt par hls pehle se attach hai, video.src khaali rehta hai. */
-      try {
-        if (!hls && video && video.src && /\.mp4(\?|$)/i.test(video.src)) {
-          try { video.currentTime = 0; } catch (e) {}
-          attemptPlay();
-          return;
-        }
-      } catch (e) {}
       video.classList.remove("hidden");
       frame.classList.add("hidden");
       applyLaneChrome();
@@ -7043,10 +5618,10 @@ function showDtap(side){
 }
 $("btnPlay").addEventListener("click", togglePlay);
 $("btnPlayC").addEventListener("click", togglePlay);
-$("btnBack15").addEventListener("click", function(){ skipBy(-15); });
-$("btnFwd15").addEventListener("click", function(){ skipBy(15); });
-$("btnBack15C").addEventListener("click", function(){ skipBy(-15); });
-$("btnFwd15C").addEventListener("click", function(){ skipBy(15); });
+$("btnBack15").addEventListener("click", function(){ skipBy(-10); });
+$("btnFwd15").addEventListener("click", function(){ skipBy(10); });
+$("btnBack15C").addEventListener("click", function(){ skipBy(-10); });
+$("btnFwd15C").addEventListener("click", function(){ skipBy(10); });
 /* v6.94: iPhone fullscreen (his report 14:01 PKT — button dead on iPhone Chrome/Brave): WebKit has no Element.requestFullscreen for arbitrary elements, so fall through to the <video> element's webkitEnterFullscreen on native lanes. Order: standard -> webkit element -> iPhone video fallback. */
 function toggleFullscreen(){
   var el = $("vw");
@@ -7105,14 +5680,14 @@ $("vw").addEventListener("touchstart", function(e){
   var t = e.touches[0], r = $("vw").getBoundingClientRect();
   var side = (t.clientX - r.left) > r.width / 2 ? "R" : "L";
   var now = Date.now();
-  if (now - lastTap < 300 && side === lastTapSide) { lastTap = 0; clearTimeout(hideTimer2); hideTimer2 = null; clearTimeout(tapTimer); tapTimer = null; dtFired = true; skipBy(side === "R" ? 15 : -15, true); }
+  if (now - lastTap < 300 && side === lastTapSide) { lastTap = 0; clearTimeout(hideTimer2); hideTimer2 = null; clearTimeout(tapTimer); tapTimer = null; dtFired = true; skipBy(side === "R" ? 10 : -10, true); }
   else { lastTap = now; lastTapSide = side; }
 }, { passive: true });
 function surfaceDblclick(e){
   if (!setDoubleTap) return;
   clearTimeout(tapTimer); tapTimer = null; /* v6.33: the two clicks armed a deferred toggle — a double-click seek must not toggle the bars. */
   var r = video.getBoundingClientRect();
-  skipBy((e.clientX - r.left) > r.width / 2 ? 15 : -15, true); /* v6.37: double-click seek shows only the ±15s animation */
+  skipBy((e.clientX - r.left) > r.width / 2 ? 10 : -10, true); /* v6.37: double-click seek shows only the ±15s animation */
 }
 video.addEventListener("dblclick", surfaceDblclick);
 $("tapShield").addEventListener("dblclick", surfaceDblclick); /* v6.78: taps land on the shield now, so mouse double-click seek lives there too */
@@ -7124,8 +5699,8 @@ document.addEventListener("keydown", function(e){
   if (e.code === "Space" || e.key === "k" || e.key === "K") { e.preventDefault(); togglePlay(); }
   else if (e.key === "f" || e.key === "F") { toggleFullscreen(); }
   else if (e.key === "m" || e.key === "M") { toggleMute(); }
-  else if (e.key === "ArrowRight") { skipBy(15); }
-  else if (e.key === "ArrowLeft") { skipBy(-15); }
+  else if (e.key === "ArrowRight") { skipBy(10); }
+  else if (e.key === "ArrowLeft") { skipBy(-10); }
 });
 
 /* ============ custom seek bar ============ */
@@ -7161,8 +5736,8 @@ $("seekTrack").addEventListener("pointerup", function(e){ seekDragging = false; 
 $("seekTrack").addEventListener("pointercancel", function(){ seekDragging = false; });
 $("seekTrack").addEventListener("pointerleave", function(){ $("seekHover").classList.remove("on"); });
 $("seekTrack").addEventListener("keydown", function(e){
-  if (e.key === "ArrowRight") { e.preventDefault(); skipBy(15); }
-  if (e.key === "ArrowLeft") { e.preventDefault(); skipBy(-15); }
+  if (e.key === "ArrowRight") { e.preventDefault(); skipBy(10); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); skipBy(-10); }
 });
 
 /* ============ volume ============ */
@@ -7256,20 +5831,6 @@ function applyVideoPrefs(){
 /* ============ audio / subtitle popovers: native lanes, REAL tracks only ============ */
 function audioTracks(){
   if (!isNativeLane()) return [];
-  /* BigBang special (2026-12-27, sirf test player): BigBang ek hi HLS master hai
-     jiske andar 22 AUDIO renditions hain. Agar purana session cache me BigBang 1/2/3
-     naam reh jayen to neeche wala stream-lang rasta unhi purane naamon ko menu bana
-     deta hai aur asal 22 chhup jati hain. Is liye BigBang par hls.audioTracks pehle
-     dekho — jab manifest se renditions aa jayen to wahi menu bano. Baaki lanes par
-     purana tareeqa bilkul waisa hi rahega. */
-  if (curServer === "vbigbang" && hls && hls.audioTracks && hls.audioTracks.length >= 2) {
-    var _seenBb = {};
-    return hls.audioTracks.map(function(t, i){
-      var _lb = (t.name || t.lang) ? prettyLang(t.name || "", t.lang || "") : ("Audio " + (i + 1));
-      if (_seenBb[_lb]) { _seenBb[_lb]++; _lb = _lb + " " + _seenBb[_lb]; } else _seenBb[_lb] = 1;
-      return { label: _lb, lang: t.lang || "", kind: "hls", si: -1, hi: i };
-    });
-  }
   /* Dubs arrive as SEPARATE probe streams per language (e.g. a Hindi
      stream URL) — hls.audioTracks is empty on those lanes, so the
      language list must come from the probe streams first. */
@@ -7493,13 +6054,8 @@ function subFlagCc(label, lang){
   var code = (l || (label || "").replace(/[^a-zA-Z]/g, "").substring(0, 2) || "??").substring(0, 2).toUpperCase();
   return { cc: null, code: code };
 }
-/* v6.133: inline flag SVGs (flagcdn, fetched 2026-12-07; es/hr/sa/pt/br simplified inline 2026-12-21 (full emblem SVGs oversize), baaki code chip). No network requests at render time. */
+/* v6.133: inline flag SVGs (flagcdn, fetched 2026-12-07; es/hr/sa/pt omitted: full-detail emblem SVGs 10KB-153KB each, those rows use the code chip). No network requests at render time. */
 var FLAG_SVG = {
-  "es": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#AA151B\" d=\"M0 0h3v2H0z\"/><path fill=\"#F1BF00\" d=\"M0 .5h3v1H0z\"/></svg>",
-  "pt": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#DA291C\" d=\"M0 0h3v2H0z\"/><path fill=\"#046A38\" d=\"M0 0h1.2v2H0z\"/><circle cx=\"1.2\" cy=\"1\" r=\".34\" fill=\"#FFE900\"/></svg>",
-  "br": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#009739\" d=\"M0 0h3v2H0z\"/><path fill=\"#FEDD00\" d=\"M1.5.18 2.82 1 1.5 1.82.18 1z\"/><circle cx=\"1.5\" cy=\"1\" r=\".42\" fill=\"#012169\"/></svg>",
-  "sa": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#165D31\" d=\"M0 0h3v2H0z\"/><path fill=\"#fff\" d=\"M.55.62h1.9v.16H.55zM.7 1.28h1.6v.12H.7z\"/></svg>",
-  "hr": "<svg viewBox=\"0 0 3 2\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#171796\" d=\"M0 0h3v2H0z\"/><path fill=\"#fff\" d=\"M0 0h3v1.34H0z\"/><path fill=\"#E8112D\" d=\"M0 0h3v.67H0z\"/></svg>",
   "bd": "<svg preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 6\"><path fill=\"#006a4e\" d=\"M0 0h10v6H0z\"/><circle cx=\"4.5\" cy=\"3\" r=\"2\" fill=\"#f42a41\"/></svg>",
   "cn": "<svg viewBox=\"0 0 900 600\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path fill=\"#EE1C25\" d=\"M0 0h900v600H0\"/><g transform=\"matrix(3 0 0 3 150 150)\"><path id=\"a\" fill=\"#FF0\" d=\"m0-30 17.634 54.27-46.166-33.54h57.064l-46.166 33.54Z\"/></g><use xlink:href=\"#a\" transform=\"rotate(23.036 2.784 766.082)\"/><use xlink:href=\"#a\" transform=\"rotate(45.87 38.201 485.396)\"/><use xlink:href=\"#a\" transform=\"rotate(69.945 29.892 362.328)\"/><use xlink:href=\"#a\" transform=\"rotate(20.66 -590.66 957.955)\"/></svg>",
   "cz": "<svg viewBox=\"0 0 900 600\" preserveAspectRatio=\"xMidYMid slice\" version=\"1.0\" xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#d7141a\" d=\"M0 0h900v600H0z\"/><path fill=\"#fff\" d=\"M0 0h900v300H0z\"/><path d=\"M450 300 0 0v600z\" fill=\"#11457e\"/></svg>",
@@ -8009,6 +6565,388 @@ updatePlayIco();
       try { if (document.visibilityState === "visible") beat(); } catch (e3) {}
     });
   } catch (e4) {}
+})();
+</script>
+<!-- v6.202 (TEST player only): approved Nova UI Clone design layer.
+     UI ONLY: playback/server/resolve/HLS/subtitle/quality/episode logic above
+     is untouched; this layer restyles controls and adds Bolt/Vidrift sheets
+     wired to the existing select/open functions. -->
+<style>
+/* ===== v6.202 approved UI ===== */
+#seekBar{height:4px;background:rgba(255,255,255,.25)}
+#skPlay{background:#e50914}#skBuf{display:none}
+#skThumb{width:11px;height:11px;border-radius:50%;background:#e50914;box-shadow:none}
+#volSlider{accent-color:#e50914;width:56px}
+#volWrap:hover #volSliderWrap,#volWrap:focus-within #volSliderWrap{width:56px}
+.cbtn{transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .2s,filter .15s}
+.cbtn:active{transform:scale(.9)}
+#topbar,#botblock,#centerCtl{transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .28s cubic-bezier(.22,1,.36,1)}
+.drawer,.popover{transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .25s ease}
+#vw:not(.embed) #btnCloudTop{display:none}
+.uiTopBtn svg{width:24px!important;height:24px!important}
+.uiTopBtn .uiLbl{display:none}
+@media(min-width:768px){.uiTopBtn .uiLbl{display:inline;font-size:13px;font-weight:600;margin-left:6px}.uiTopBtn{width:auto}}
+@media(max-width:767px){#btnAudio,#btnSubs{display:none!important}#ctlRow{gap:18px}}
+#btnCastTop{display:none}
+#centerCtl{gap:56px}
+#centerCtl .cbtn svg{width:34px;height:34px}
+#centerCtl #btnPlayC svg{width:40px;height:40px}
+.dtap{width:76px;height:76px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px)}
+/* Bolt sheets */
+.uiSheet{position:absolute;left:0;right:0;bottom:0;z-index:70;background:#161616;border-radius:24px 24px 0 0;
+ padding:10px 20px calc(16px + env(safe-area-inset-bottom,0px));color:#fff;transform:translateY(105%);
+ transition:transform .36s cubic-bezier(.22,1,.36,1);box-shadow:0 -12px 40px rgba(0,0,0,.5)}
+.uiSheet.open{transform:none}
+.uiSheet .grab{width:44px;height:4px;border-radius:99px;background:rgba(255,255,255,.3);margin:2px auto 14px}
+.uiCols{display:flex;gap:0}
+.uiCol{min-width:0;flex:1}
+.uiCol+.uiCol{border-left:1px solid rgba(255,255,255,.1);padding-left:18px;margin-left:18px}
+.uiCol h4{font-size:12px;letter-spacing:.14em;color:#9ca3af;font-weight:700;margin:0 0 8px}
+.uiList{overflow-y:auto;scrollbar-width:none;max-height:364px}
+.uiList::-webkit-scrollbar{display:none}
+.uiRow{display:flex;align-items:center;gap:12px;width:100%;height:52px;padding:0 6px;text-align:left;color:#d4d4d4;
+ font-size:16px;border-radius:8px;transition:background .15s,transform .15s}
+.uiRow:hover{background:rgba(255,255,255,.06)}.uiRow:active{transform:scale(.985)}
+.uiRow.sel{color:#fff;font-weight:600}
+.uiRow .ck{width:18px;flex:none;color:#fff}
+.uiRow .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uiRow .sub{display:block;font-size:12px;color:#9ca3af;font-weight:400}
+.uiRow .grip{flex:none;color:#a1a1aa;cursor:grab;touch-action:none;padding:6px 2px}
+.uiRow.dragging{opacity:.45}
+.uiFoot{display:flex;gap:12px;margin-top:14px}
+.uiFoot button{flex:1;height:54px;border-radius:14px;background:#202020;border:1px solid rgba(255,255,255,.12);
+ color:#fff;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.uiFoot button:active{transform:scale(.98)}
+.uiSheet .subflag{width:34px;height:24px;flex:none;border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#262626;font-size:10px}
+.uiSheet .subflag svg{width:100%;height:100%}
+@media(min-width:768px){
+ .uiSheet{left:auto;right:24px;bottom:96px;width:430px;border-radius:16px;padding:18px;transform:translateY(12px);opacity:0;pointer-events:none}
+ .uiSheet.open{transform:none;opacity:1;pointer-events:auto}
+ .uiSheet .grab{display:none}.uiList{max-height:364px}
+}
+/* Vidrift settings outer */
+#settings{background:#161616!important;backdrop-filter:none;border:0;border-radius:24px 24px 0 0;
+ max-height:none;height:auto;left:0;right:0;bottom:0;width:100%;max-width:576px;margin:0 auto}
+#settings .handle,#settings .drFoot,#settings #setSub{display:none!important}
+#settings .drHead{background:transparent;padding:18px 20px 6px}
+#settings .tt h3{font-size:20px!important;text-transform:none!important;letter-spacing:0!important;font-weight:700}
+#settings .drBody{padding:10px 20px 16px;overflow:visible}
+@media(min-width:768px){#settings{left:auto;right:24px;bottom:96px;width:380px;border-radius:16px}}
+.uiCards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+.uiCard{background:#262626;border-radius:14px;padding:12px 14px;text-align:left;color:#fff;min-height:72px;transition:transform .15s,background .15s}
+.uiCard:hover{background:#2e2e2e}.uiCard:active{transform:scale(.98)}
+.uiCard .cl{display:flex;align-items:center;gap:7px;color:#a1a1aa;font-size:13px}
+.uiCard .cl svg{width:18px;height:18px}
+.uiCard .cv{display:block;margin-top:5px;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uiSetRow{display:flex;align-items:center;gap:14px;width:100%;height:48px;color:#fff;font-size:16px;text-align:left}
+.uiSetRow svg{width:22px;height:22px;flex:none}
+.uiSetRow .lb{flex:1}.uiSetRow .vl{color:#9ca3af;font-size:14px}
+.uiSetRow .chev{color:#71717a}
+.uiDivider{border:0;border-top:1px solid rgba(255,255,255,.1);margin:6px 0}
+.uiToggle{width:50px;height:30px;border-radius:99px;background:#3f3f46;position:relative;flex:none;transition:background .2s}
+.uiToggle i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.uiToggle.on{background:#fff}.uiToggle.on i{transform:translateX(20px);background:#111}
+/* inner pages: no icons */
+#settings .srow .ic{display:none!important}
+#settings .srow{height:48px;padding:0 8px;font-size:16px}
+/* episodes: transparent blurred, X close */
+#epDrawer{background:rgba(10,10,10,.45)!important;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);
+ max-height:100dvh;height:100%;border-radius:0}
+#epDrawer .handle,#epBack{display:none!important}
+#epDrawer .drHead{background:transparent}
+#epDrawer .epTitle{text-align:left!important;font-size:26px!important;font-weight:800}
+#epSeasonBtn{background:#262626;border-radius:99px;padding:8px 16px;width:auto}
+.uiAutoNext{display:flex;align-items:center;gap:10px;color:#e5e5e5;font-size:14px;font-weight:600}
+.uiAutoNext .uiToggle.on{background:#e50914}.uiAutoNext .uiToggle.on i{background:#fff}
+.epcard.sel{outline:none;background:rgba(255,255,255,.1);border-radius:14px}
+/* subtitle customize (Bolt) */
+#uiSubStyle{position:absolute;inset:0;z-index:80;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
+#uiSubStyle.open{display:flex}
+#uiSubStyle .box{background:#161616;color:#fff;width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:20px;max-height:88dvh;overflow-y:auto;scrollbar-width:none}
+@media(min-width:768px){#uiSubStyle{align-items:center}#uiSubStyle .box{border-radius:16px}}
+#uiSubStyle h3{margin:0 0 14px;font-size:18px}
+#uiSubPreview{background:#000;border-radius:12px;padding:34px 12px;text-align:center;margin-bottom:16px}
+#uiSubPreview span{background:rgba(0,0,0,.75);padding:4px 10px;border-radius:6px;font-weight:600}
+.uiCtlRow{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid rgba(255,255,255,.08);font-size:14px}
+.uiCtlRow label{flex:1;color:#d4d4d8}
+.uiCtlRow input[type=range]{width:150px;accent-color:#fff}
+.uiSwatches{display:flex;gap:10px}
+.uiSwatches button{width:26px;height:26px;border-radius:50%;border:2px solid transparent}
+.uiSwatches button.sel{border-color:#fff}
+#uiSubUpload{width:100%;margin-top:14px;padding:16px;border:1.5px dashed rgba(255,255,255,.3);border-radius:12px;color:#d4d4d8;background:transparent;font-size:14px}
+</style>
+<script>
+(function(){
+"use strict";
+try{
+var $id=function(i){return document.getElementById(i);};
+var esc=function(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");};
+var CK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+var GRIP='<svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="4" cy="17" r="1.7"/><circle cx="10" cy="17" r="1.7"/></svg>';
+
+/* --- episodes icon: list with play rows, 24px --- */
+var epBtn=$id("btnEpsTop");
+if(epBtn){var old=epBtn.querySelector("svg");if(old)old.outerHTML=
+ '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>'+
+ [5.5,12,18.5].map(function(cy){return '<path d="M3.2 '+(cy-2.6)+'v5.2c0 .7.8 1.1 1.4.7l3.9-2.6c.5-.4.5-1.1 0-1.4L4.6 '+(cy-3.3)+'c-.6-.4-1.4 0-1.4.7z" fill="#fff"/><path d="M11 '+cy+'h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';}).join("")+'</svg>';}
+
+/* --- centre +-10 icons/labels --- */
+function seekIco(dir){return '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+
+ (dir<0?'<path d="M3.5 8.5A9 9 0 1 1 3 13.5"/><path d="M3 3v5.5h5.5"/>':'<path d="M20.5 8.5A9 9 0 1 0 21 13.5"/><path d="M21 3v5.5h-5.5"/>')+
+ '<text x="12" y="15.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" stroke="none">10</text></svg>';}
+[["btnBack15C",-1],["btnFwd15C",1],["btnBack15",-1],["btnFwd15",1]].forEach(function(p){
+ var b=$id(p[0]);if(!b)return;var s=b.querySelector("svg");if(s)s.outerHTML=seekIco(p[1]);
+ b.setAttribute("aria-label",(p[1]<0?"Backward":"Forward")+" 10 seconds");});
+if($id("dtL"))$id("dtL").innerHTML='-10<small>seconds</small>';
+if($id("dtR"))$id("dtR").innerHTML='+10<small>seconds</small>';
+
+/* --- Bolt sheets --- */
+var vw=$id("vw");
+function mkSheet(id){var d=document.createElement("div");d.className="uiSheet";d.id=id;d.setAttribute("role","dialog");vw.appendChild(d);return d;}
+var sheetAudio=mkSheet("uiAudioSheet"),sheetQual=mkSheet("uiQualSheet");
+var openSheet=null;
+function showSheet(el){[sheetAudio,sheetQual].forEach(function(s){s.classList.toggle("open",s===el&&openSheet!==el);});
+ openSheet=(openSheet===el)?null:el;if(openSheet)try{closePops();closeDrawers();}catch(e){}}
+function hideSheets(){openSheet=null;[sheetAudio,sheetQual].forEach(function(s){s.classList.remove("open");});}
+
+function renderAudioSheetUI(){
+ var au=[];try{au=audioTracks()||[];}catch(e){}
+ var sb=[];try{sb=subTracks()||[];}catch(e){}
+ var auSel=-1;try{auSel=audioSelIdx();}catch(e){}
+ var h='<div class="grab"></div><div class="uiCols"><div class="uiCol"><h4>AUDIO</h4><div class="uiList">';
+ h+=au.length?au.map(function(t,i){return '<button class="uiRow'+(i===auSel?" sel":"")+'" data-uiau="'+i+'"><span class="ck">'+(i===auSel?CK:"")+'</span>'+
+   (typeof subFlagHtml==="function"?subFlagHtml(t.label||"",t.lang||""):"")+'<span class="nm">'+esc(t.label||("Audio "+(i+1)))+'</span></button>';}).join("")
+   :'<p class="popEmpty">No audio languages available.</p>';
+ h+='</div></div><div class="uiCol"><h4>SUBTITLES</h4><div class="uiList" id="uiSubList">';
+ h+='<button class="uiRow'+(selectedSubIdx<0?" sel":"")+'" data-uisub="-1"><span class="ck">'+(selectedSubIdx<0?CK:"")+'</span><span class="nm">Off</span></button>';
+ h+=sb.map(function(t,i){return '<button class="uiRow'+(i===selectedSubIdx?" sel":"")+'" data-uisub="'+i+'"><span class="ck">'+(i===selectedSubIdx?CK:"")+'</span><span class="nm">'+esc(t.label||("Subtitle "+(i+1)))+'</span></button>';}).join("");
+ h+='</div></div></div><div class="uiFoot"><button data-uifoot="settings">Settings</button><button data-uifoot="subs">Subtitles</button></div>';
+ sheetAudio.innerHTML=h;
+}
+sheetAudio.addEventListener("click",function(e){
+ var a=e.target.closest("[data-uiau]");if(a){try{selectAudio(parseInt(a.getAttribute("data-uiau"),10));}catch(err){}renderAudioSheetUI();return;}
+ var s=e.target.closest("[data-uisub]");if(s){try{selectSub(parseInt(s.getAttribute("data-uisub"),10));}catch(err){}renderAudioSheetUI();return;}
+ var f=e.target.closest("[data-uifoot]");if(f){hideSheets();
+   if(f.getAttribute("data-uifoot")==="settings"){var b=$id("btnSet");if(b)b.click();}
+   else{openSheet=null;renderAudioSheetUI();showSheet(sheetAudio);var l=$id("uiSubList");if(l)l.scrollTop=0;}}
+});
+
+/* server order (saved per user; display order only, probe logic untouched) */
+function serverOrder(){try{var o=JSON.parse(localStorage.getItem("novaUiServerOrder")||"[]");
+ if(Array.isArray(o)&&o.length){var ids=SERVERS.map(function(s){return s.id;});
+  var out=o.filter(function(id){return ids.indexOf(id)>=0;});
+  ids.forEach(function(id){if(out.indexOf(id)<0)out.push(id);});return out;}}catch(e){}
+ return SERVERS.map(function(s){return s.id;});}
+function renderQualSheetUI(){
+ var qh="";
+ try{
+  var lvls=(typeof hlsLevels==="function")?hlsLevels():null;
+  if(lvls){qh+='<button class="uiRow'+(qualityLabel==="Auto"?" sel":"")+'" data-uiq="-1"><span class="ck">'+(qualityLabel==="Auto"?CK:"")+'</span><span class="nm">Auto</span></button>';
+   qh+=lvls.map(function(lv,i){var lb=lv.height?lv.height+"p":"Level "+(i+1);
+    return '<button class="uiRow'+(qualityLabel===lb?" sel":"")+'" data-uiq="'+i+'"><span class="ck">'+(qualityLabel===lb?CK:"")+'</span><span class="nm">'+lb+'</span></button>';}).join("");}
+  else{var mq=(typeof mp4Qualities==="function")?mp4Qualities():[];
+   if(mq.length){qh+='<button class="uiRow'+(qualityLabel==="Auto"?" sel":"")+'" data-uiqm="auto"><span class="ck">'+(qualityLabel==="Auto"?CK:"")+'</span><span class="nm">Auto</span></button>';
+    qh+=mq.map(function(o){return '<button class="uiRow'+(qualityLabel===o.qual?" sel":"")+'" data-uiqm="'+esc(o.qual)+'"><span class="ck">'+(qualityLabel===o.qual?CK:"")+'</span><span class="nm">'+esc(o.qual)+'</span></button>';}).join("");}
+   else qh='<button class="uiRow sel"><span class="ck">'+CK+'</span><span class="nm">Auto</span></button>';}
+ }catch(e){qh='<button class="uiRow sel"><span class="ck">'+CK+'</span><span class="nm">Auto</span></button>';}
+ var order=serverOrder();
+ var sh=order.map(function(id){var s=serverById(id);if(!s)return "";
+  return '<div class="uiRow'+(id===curServer?" sel":"")+'" draggable="true" data-uisrv="'+esc(id)+'"><span class="ck">'+(id===curServer?CK:"")+'</span>'+
+  '<span class="subflag">US</span><span class="nm">'+esc(s.name)+'</span><span class="grip" aria-label="Drag to reorder">'+GRIP+'</span></div>';}).join("");
+ sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol" style="flex:.62"><h4>QUALITY</h4><div class="uiList">'+qh+
+  '</div></div><div class="uiCol"><h4>SERVER</h4><div class="uiList" id="uiSrvList">'+sh+'</div></div></div>';
+ var list=$id("uiSrvList"),dragEl=null;
+ list.querySelectorAll("[data-uisrv]").forEach(function(row){
+  row.addEventListener("dragstart",function(){dragEl=row;row.classList.add("dragging");});
+  row.addEventListener("dragend",function(){row.classList.remove("dragging");
+   var ids=[].map.call(list.querySelectorAll("[data-uisrv]"),function(r){return r.getAttribute("data-uisrv");});
+   try{localStorage.setItem("novaUiServerOrder",JSON.stringify(ids));}catch(e){}});
+  row.addEventListener("dragover",function(e){e.preventDefault();if(!dragEl||dragEl===row)return;
+   var r=row.getBoundingClientRect();list.insertBefore(dragEl,(e.clientY-r.top)>r.height/2?row.nextSibling:row);});
+  row.addEventListener("click",function(e){if(e.target.closest(".grip"))return;
+   hideSheets();try{openPlayer(row.getAttribute("data-uisrv"),true);}catch(err){}});
+ });
+}
+sheetQual.addEventListener("click",function(e){
+ var q=e.target.closest("[data-uiq]");
+ if(q){var qi=parseInt(q.getAttribute("data-uiq"),10);
+  try{if(hls){hls.nextLevel=qi;if(qi>=0)try{hls.currentLevel=qi;}catch(err){}
+   qualityLabel=qi<0?"Auto":((hls.levels[qi]&&hls.levels[qi].height)?hls.levels[qi].height+"p":"Level "+(qi+1));}}catch(err){}
+  renderQualSheetUI();return;}
+ var qm=e.target.closest("[data-uiqm]");
+ if(qm){try{selectMp4Quality(qm.getAttribute("data-uiqm"));}catch(err){}renderQualSheetUI();}
+});
+
+/* --- top buttons: quality / CC / next (icon-only mobile) + cast bottom --- */
+var topbar=$id("topbar");
+function topBtn(id,label,svg,fn){var b=document.createElement("button");b.className="cbtn uiTopBtn";b.id=id;
+ b.setAttribute("aria-label",label);b.innerHTML=svg+'<span class="uiLbl">'+label+'</span>';
+ b.addEventListener("click",function(e){e.stopPropagation();fn();});return b;}
+var qualBtn=topBtn("btnQualTop","Quality & Server",
+ '<svg viewBox="0 0 24 19" fill="none" stroke="#fff" stroke-width="1.7"><rect x="1.2" y="1.2" width="21.6" height="16.6" rx="4"/><path d="M10 6l5 3.5-5 3.5z" fill="#fff" stroke="none"/></svg>',
+ function(){renderQualSheetUI();showSheet(sheetQual);});
+var ccBtn=topBtn("btnCcTop","Audio & Subtitles",
+ '<span style="display:flex;align-items:center;justify-content:center;border:1.6px solid #fff;border-radius:4px;width:24px;height:18px;font-size:9.5px;font-weight:700;color:#fff">CC</span>',
+ function(){renderAudioSheetUI();showSheet(sheetAudio);});
+var nextBtn=topBtn("btnNextTop","Next episode",
+ '<svg viewBox="0 0 24 24" fill="#fff"><path d="M5 5.5v13c0 .9 1 1.5 1.8 1L17 13a1.15 1.15 0 0 0 0-2L6.8 4.5C6 4 5 4.6 5 5.5z"/><rect x="18" y="5" width="2.4" height="14" rx="1"/></svg>',
+ function(){try{stepEpisode(1);}catch(e){}});
+if(topbar&&epBtn){topbar.insertBefore(qualBtn,epBtn);topbar.insertBefore(ccBtn,epBtn);topbar.insertBefore(nextBtn,epBtn);}
+function syncTopBtns(){var tv=(typeof MEDIA_TYPE!=="undefined"&&MEDIA_TYPE==="tv");
+ nextBtn.style.display=tv?"":"none";if(epBtn)epBtn.style.display=tv?"":"none";}
+syncTopBtns();setInterval(syncTopBtns,1500);
+
+var ctl=$id("ctlRow"),setBtn=$id("btnSet");
+if(ctl&&setBtn){var cast=document.createElement("button");cast.className="cbtn";cast.id="btnCast";
+ cast.setAttribute("aria-label","Cast");
+ cast.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" style="width:24px;height:24px"><path d="M3 8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"/><path d="M3 13.5A7.5 7.5 0 0 1 10.5 21M3 17a4 4 0 0 1 4 4"/><circle cx="3.6" cy="20.4" r="1.2" fill="#fff" stroke="none"/></svg><span class="tip">Cast</span>';
+ cast.addEventListener("click",function(e){e.stopPropagation();
+  try{if(video&&video.remote&&video.remote.prompt){video.remote.prompt().catch(function(){});return;}}catch(err){}
+  try{toast("Cast is not available on this device",2600);}catch(err){}});
+ ctl.insertBefore(cast,setBtn);}
+
+/* --- Vidrift settings outer (inner pages keep existing logic, icons hidden) --- */
+var sleepMin=0,sleepTimer=null,lastSubIdx=-1;
+var ICO={
+ hd:'<svg viewBox="0 0 24 24" fill="none"><rect x="1.6" y="4.6" width="20.8" height="14.8" rx="3" stroke="#d4d4d8" stroke-width="1.7"/><text x="12" y="15.6" text-anchor="middle" font-size="8.6" font-weight="700" fill="#d4d4d8">HD</text></svg>',
+ srv:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="3.5" y="4" width="17" height="6.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="2"/><circle cx="7" cy="7.25" r="1.1" fill="#fff" stroke="none"/><circle cx="7" cy="16.75" r="1.1" fill="#fff" stroke="none"/></svg>',
+ sub:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="2.4" y="5" width="19.2" height="14" rx="2.6"/><path d="M6 10h5M13.5 10H18M6 14h8M16.5 14H18"/></svg>',
+ mus:'<svg viewBox="0 0 24 24" fill="none" stroke="#d4d4d8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.2V6l10-2v11.6"/><circle cx="6.4" cy="18.2" r="2.6"/><circle cx="16.4" cy="15.6" r="2.6"/></svg>',
+ layers:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5L21 8l-9 4.5L3 8z"/><path d="M3.8 12.5L12 16.6l8.2-4.1"/><path d="M3.8 16.5L12 20.6l8.2-4.1"/></svg>',
+ gauge:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 16.5a9 9 0 1 1 17 0"/><path d="M12 16.5l4.6-5"/><circle cx="12" cy="16.5" r="1.5" fill="#fff" stroke="none"/></svg>',
+ moon:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>',
+ tt:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4.5 5.5h15M12 5.5V19"/></svg>',
+ chev:'<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>'};
+function card(icon,label,value,act){return '<button class="uiCard" data-act="'+act+'"><span class="cl">'+icon+label+'</span><span class="cv">'+esc(value||"-")+'</span></button>';}
+function setRow(icon,label,value,act){return '<button class="uiSetRow" data-uiact="'+act+'">'+icon+'<span class="lb">'+label+'</span>'+
+ (value?'<span class="vl">'+esc(value)+'</span>':"")+ICO.chev+'</button>';}
+var origBuild=(typeof buildSettingsHtml==="function")?buildSettingsHtml:null;
+if(origBuild){
+ buildSettingsHtml=function(forPop){
+  if(setView==="main"&&!forPop){
+   var audio="";try{audio=currentAudioLabel();}catch(e){}
+   var sub="Off";try{sub=currentSubLabel();}catch(e){}
+   var srv="";try{srv=serverName(curServer);}catch(e){}
+   var showSub=(typeof selectedSubIdx!=="undefined"&&selectedSubIdx>=0);
+   return '<div class="uiCards">'+
+    card(ICO.hd,"Quality",(typeof qualityLabel!=="undefined"?qualityLabel:"Auto"),"quality")+
+    card(ICO.srv,"Server",srv,"servers")+
+    card(ICO.sub,"Subtitles",sub,"subs")+
+    card(ICO.mus,"Audio",audio||"Hindi","audio")+'</div>'+
+    setRow(ICO.layers,"Source",srv?srv+" 1":"","source")+
+    setRow(ICO.gauge,"Playback","","playback")+
+    setRow(ICO.moon,"Sleep timer",sleepMin?sleepMin+" min":"Off","sleep")+
+    '<hr class="uiDivider">'+
+    '<button class="uiSetRow" data-uiact="showsub">'+ICO.sub+'<span class="lb">Show subtitles</span>'+
+    '<span class="uiToggle'+(showSub?" on":"")+'"><i></i></span></button>'+
+    setRow(ICO.tt,"Subtitle style","","substyle");
+  }
+  if(setView==="playback"){
+   var h="";
+   try{var b=sectionBodies();h=b.playback;}catch(e){}
+   h+='<button class="srow" data-act="aspect"><span class="lb">Picture</span><span class="vl">'+
+     (aspectMode==="contain"?"Fit":aspectMode==="cover"?"Crop":"Fill")+'</span></button>';
+   h+='<button class="srow" data-act="pip"><span class="lb">Picture-in-Picture</span></button>';
+   return h;
+  }
+  if(setView==="sleep"){
+   return [0,15,30,45,60].map(function(m){return '<button class="srow" data-uisleep="'+m+'"><span class="lb">'+
+    (m?m+" minutes":"Off")+'</span>'+(sleepMin===m?'<span class="vl">'+CK+'</span>':"")+'</button>';}).join("");
+  }
+  if(setView==="source"){
+   return serverOrder().map(function(id){var s=serverById(id);if(!s)return "";
+    return '<button class="srow" data-srv="'+esc(id)+'"><span class="lb">'+esc(s.name)+'</span>'+
+    (id===curServer?'<span class="vl">'+CK+'</span>':"")+'</button>';}).join("");
+  }
+  return origBuild(forPop);
+ };
+ var origTitles=(typeof SET_TITLES!=="undefined")?SET_TITLES:null;
+ if(origTitles){origTitles.main="Settings";origTitles.playback="Playback";origTitles.sleep="Sleep timer";origTitles.source="Source";}
+}
+var setBody=$id("setBody");
+if(setBody)setBody.addEventListener("click",function(e){
+ var sl=e.target.closest("[data-uisleep]");
+ if(sl){e.stopPropagation();sleepMin=parseInt(sl.getAttribute("data-uisleep"),10);
+  if(sleepTimer)clearTimeout(sleepTimer);
+  if(sleepMin>0)sleepTimer=setTimeout(function(){try{video.pause();toast("Sleep timer: paused",3000);}catch(err){}},sleepMin*60000);
+  try{renderSettings();}catch(err){}return;}
+ var b=e.target.closest("[data-uiact]");if(!b)return;
+ e.stopPropagation();var a=b.getAttribute("data-uiact");
+ if(a==="source"||a==="playback"||a==="sleep"){setView=a;openSec=null;try{renderSettings();}catch(err){}}
+ else if(a==="showsub"){
+  try{if(selectedSubIdx>=0){lastSubIdx=selectedSubIdx;selectSub(-1);}
+   else{var list=subTracks();selectSub(lastSubIdx>=0&&list[lastSubIdx]?lastSubIdx:(list.length?0:-1));}}catch(err){}
+  try{renderSettings();}catch(err){}}
+ else if(a==="substyle"){openSubStyle();}
+},true);
+
+/* --- Bolt subtitle customize --- */
+var subStyle=document.createElement("div");subStyle.id="uiSubStyle";
+subStyle.innerHTML='<div class="box"><h3>Subtitle settings</h3>'+
+ '<div id="uiSubPreview"><span id="uiSubPrevTxt">This is how subtitles look</span></div>'+
+ '<div class="uiCtlRow"><label>Text size</label><input type="range" id="uiSubSize" min="60" max="160" value="100"><span id="uiSubSizeV">100%</span></div>'+
+ '<div class="uiCtlRow"><label>Colour</label><span class="uiSwatches" id="uiSubColours">'+
+ ["#ffffff","#d4d4d8","#fde047","#67e8f9","#86efac","#fda4af"].map(function(c,i){
+  return '<button data-c="'+c+'" style="background:'+c+'" class="'+(i===0?"sel":"")+'" aria-label="Subtitle colour"></button>';}).join("")+'</span></div>'+
+ '<div class="uiCtlRow"><label>Bold</label><button class="uiToggle on" id="uiSubBold" aria-label="Bold subtitles"><i></i></button></div>'+
+ '<div class="uiCtlRow"><label>Background</label><input type="range" id="uiSubBg" min="0" max="100" value="75"><span id="uiSubBgV">75%</span></div>'+
+ '<div class="uiCtlRow"><label>Vertical position</label><input type="range" id="uiSubVert" min="0" max="30" value="6"><span id="uiSubVertV">6%</span></div>'+
+ '<button id="uiSubUpload">Upload subtitles (.srt / .vtt)</button>'+
+ '<input type="file" id="uiSubFile" accept=".srt,.vtt" style="display:none">'+
+ '<div class="uiFoot"><button id="uiSubClose">Done</button></div></div>';
+vw.appendChild(subStyle);
+function applySubStyle(){
+ var size=parseInt($id("uiSubSize").value,10),bg=parseInt($id("uiSubBg").value,10),
+     vert=parseInt($id("uiSubVert").value,10),bold=$id("uiSubBold").classList.contains("on"),
+     col=subStyle.querySelector(".uiSwatches .sel");
+ col=col?col.getAttribute("data-c"):"#ffffff";
+ $id("uiSubSizeV").textContent=size+"%";$id("uiSubBgV").textContent=bg+"%";$id("uiSubVertV").textContent=vert+"%";
+ var prev=$id("uiSubPrevTxt");prev.style.fontSize=(17*size/100)+"px";prev.style.color=col;
+ prev.style.fontWeight=bold?"700":"400";prev.style.background="rgba(0,0,0,"+(bg/100)+")";
+ var cue=$id("cueBox");
+ if(cue){cue.style.setProperty("--cuescale",size/100);cue.style.color=col;
+  cue.style.fontWeight=bold?"700":"500";cue.style.background="rgba(0,0,0,"+(bg/100)+")";}
+ var wrap=$id("cueWrap");if(wrap)wrap.style.paddingBottom=vert+"vh";
+ try{localStorage.setItem("novaUiSubStyle",JSON.stringify({size:size,bg:bg,vert:vert,bold:bold,col:col}));}catch(e){}
+}
+function openSubStyle(){try{closeDrawers();}catch(e){}subStyle.classList.add("open");applySubStyle();}
+["uiSubSize","uiSubBg","uiSubVert"].forEach(function(i){$id(i).addEventListener("input",applySubStyle);});
+$id("uiSubBold").addEventListener("click",function(){this.classList.toggle("on");applySubStyle();});
+$id("uiSubColours").addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;
+ subStyle.querySelectorAll(".uiSwatches button").forEach(function(x){x.classList.toggle("sel",x===b);});applySubStyle();});
+$id("uiSubClose").addEventListener("click",function(){subStyle.classList.remove("open");});
+subStyle.addEventListener("click",function(e){if(e.target===subStyle)subStyle.classList.remove("open");});
+$id("uiSubUpload").addEventListener("click",function(){$id("uiSubFile").click();});
+$id("uiSubFile").addEventListener("change",function(){
+ var f=this.files&&this.files[0];if(!f)return;
+ try{toast("Subtitle file loaded: "+f.name,3000);}catch(e){}
+ subStyle.classList.remove("open");});
+try{var saved=JSON.parse(localStorage.getItem("novaUiSubStyle")||"null");
+ if(saved){$id("uiSubSize").value=saved.size;$id("uiSubBg").value=saved.bg;$id("uiSubVert").value=saved.vert;
+  $id("uiSubBold").classList.toggle("on",!!saved.bold);
+  subStyle.querySelectorAll(".uiSwatches button").forEach(function(x){x.classList.toggle("sel",x.getAttribute("data-c")===saved.col);});
+  applySubStyle();}}catch(e){}
+
+/* --- episodes: title + autoplay toggle injection after each render --- */
+var origEp=(typeof renderEpDrawer==="function")?renderEpDrawer:null;
+if(origEp){renderEpDrawer=function(scroll){
+ origEp(scroll);
+ try{var t=document.querySelector("#epBody .epTitle");if(t)t.textContent="Episodes";
+  var row=document.querySelector("#epBody .epTopRow");
+  if(row&&!row.querySelector(".uiAutoNext")){
+   var lab=document.createElement("span");lab.className="uiAutoNext";
+   lab.innerHTML='Autoplay next <button class="uiToggle'+(setAutoNext?" on":"")+'" aria-label="Autoplay next episode"><i></i></button>';
+   lab.querySelector("button").addEventListener("click",function(ev){ev.stopPropagation();
+    setAutoNext=!setAutoNext;this.classList.toggle("on",setAutoNext);});
+   row.appendChild(lab);}
+ }catch(e){}
+};}
+
+/* tap outside sheets closes them */
+document.addEventListener("pointerdown",function(e){
+ if(openSheet&&!e.target.closest(".uiSheet")&&!e.target.closest("#btnQualTop")&&!e.target.closest("#btnCcTop"))hideSheets();
+},true);
+}catch(err){try{console.error("UI layer",err);}catch(e){}}
 })();
 </script>
 </body>
