@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.206</title>
+<title>Nova Player — v6.207</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.206"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.207"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8282,7 +8282,6 @@ if(origBuild){
     card(ICO.srv,"Server",srv,"servers")+
     card(ICO.sub,"Subtitles",sub,"subs")+
     card(ICO.mus,"Audio",audio||"Hindi","audio")+'</div>'+
-    setRow(ICO.layers,"Source",srv?srv+" 1":"","source")+
     setRow(ICO.gauge,"Playback","","playback")+
     setRow(ICO.moon,"Sleep timer",sleepMin?sleepMin+" min":"Off","sleep")+
     '<hr class="uiDivider">'+
@@ -8445,7 +8444,7 @@ if(vw)vw.addEventListener("click",function(e){
 }catch(err){}})();
 </script>
 
-<!-- v6.206 settings inner pages = new clone UI; embed no drag; column widths -->
+<!-- v6.207 settings inner pages = new clone UI; embed no drag; column widths -->
 <style>
 /* columns: quality smallest, our widest, embed medium-small */
 #uiQualSheet .uiCols>.uiCol:nth-child(1){flex:.5!important}
