@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.221</title>
+<title>Nova Player — v6.222</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.221"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.222"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8233,6 +8233,7 @@ function showSheet(el){
   setTimeout(function(){restoreSheetScroll(sh);},70);}}
 function hideSheets(){saveSheetScroll(openSheet);openSheet=null;
  [sheetAudio,sheetQual].forEach(function(s){s.classList.remove("open");});}
+window.__novaHideSheets=hideSheets; /* v6.222 heading-back sahi band kare, toggle state na bigde */
 
 function renderAudioSheetUI(){
  /* v6.220: khuli sheet refresh par scroll wahin rahe, top par na jaye */
@@ -8606,6 +8607,7 @@ document.addEventListener("click",function(e){
         :(a==="audio"||a==="subs")?document.getElementById("btnCcTop"):null;
  if(!btn)return;
  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ window.__novaCardMode=a;window.__novaCardModeAt=Date.now(); /* v6.222: single-page mode card click se hi pakka */
  btn.click();
 },true);
 /* embed rows: not draggable (grip hidden by CSS, remove drag behaviour) */
@@ -8739,6 +8741,7 @@ var mode=null,modeAt=0; /* quality|servers|audio|subs|null(combined) */
 function sheetFor(m){return (m==="quality"||m==="servers")?document.getElementById("uiQualSheet")
  :document.getElementById("uiAudioSheet");}
 function applySingle(){
+ if(window.__novaCardMode&&(window.__novaCardModeAt||0)>=modeAt){mode=window.__novaCardMode;modeAt=window.__novaCardModeAt||Date.now();}
  if(!mode)return;
  var sh=sheetFor(mode);if(!sh)return;
  var cols=sh.querySelectorAll(".uiCol");if(cols.length<2)return;
@@ -8753,7 +8756,7 @@ function clearSingle(){
 }
 /* top buttons keep combined pages */
 document.addEventListener("click",function(e){
- if(e.target.closest&&e.target.closest("#btnQualTop,#btnCcTop")&&Date.now()-modeAt>600){mode=null;clearSingle();}
+ if(e.target.closest&&e.target.closest("#btnQualTop,#btnCcTop")&&Date.now()-Math.max(modeAt,window.__novaCardModeAt||0)>600){mode=null;window.__novaCardMode=null;clearSingle();}
 },true);
 /* settings cards: single page */
 function cardTap(e){
@@ -8767,7 +8770,7 @@ document.addEventListener("click",cardTap,true);
 /* selection re-renders sheet: re-apply single layout */
 ["uiQualSheet","uiAudioSheet"].forEach(function(id){
  var sh=document.getElementById(id);if(!sh)return;
- new MutationObserver(function(){if(mode&&sheetFor(mode)===sh)applySingle();})
+ new MutationObserver(function(){applySingle();})
   .observe(sh,{childList:true});
 });
 }catch(err){try{console.error("card single",err);}catch(e){}}})();
@@ -8833,31 +8836,7 @@ var BACK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" 
 function mkBack(fn){var b=document.createElement("button");b.className="uiBackRow";b.innerHTML=BACK;
  b.setAttribute("aria-label","Back to settings");
  b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();fn();});return b;}
-function paintSheetBack(){
- document.querySelectorAll(".uiSheet.uiSingle").forEach(function(sh){
-  var h=sh.querySelector(".uiCol:not([style*='none']) h4")||sh.querySelector("h4");
-  if(!h||h.querySelector(".uiBackRow"))return;
-  h.insertBefore(mkBack(openSettingsMain),h.firstChild);
- });
- var title=document.getElementById("setTitle");
- if(title&&typeof setView!=="undefined"){
-  var ex=title.parentNode.querySelector(".uiBackRow");
-  if(setView==="main"){if(ex)ex.remove();}
-  else if(!ex){title.parentNode.insertBefore(mkBack(function(){
-   if(typeof setView==="string"&&setView.indexOf("pb-")===0){setView="playback";renderSettings();}
-   else openSettingsMain();}),title);}
- }
- var popT=document.getElementById("setPopTitle");
- if(popT&&!popT.parentNode.querySelector(".uiBackRow")){
-  var old=document.getElementById("setPopBack");if(old)old.style.display="none";
-  popT.parentNode.insertBefore(mkBack(openSettingsMain),popT);
- }
- var box=document.querySelector("#uiSubStyle .box");
- if(box&&!box.querySelector(".uiBackRow")){
-  var bh=box.querySelector("h3,h4,.ttl,.title")||box.firstElementChild;
-  if(bh)bh.insertBefore(mkBack(openSettingsMain),bh.firstChild);
- }
-}
+function paintSheetBack(){return; /* v6.222: heading-back neeche wale block me hai */}
 new MutationObserver(paintSheetBack).observe(document.body,{childList:true,subtree:true});
 setInterval(paintSheetBack,800);paintSheetBack();
 
@@ -9020,6 +8999,104 @@ sync();
 #uiQualSheet.uiEmbedOnly .uiRow .grip{margin-left:auto}
 @media (orientation:landscape) and (max-height:500px){#vw.embed #topbar{height:46px;min-height:46px;padding:2px 10px}#vw.embed #topbar .ttblock h1{font-size:13px;line-height:16px}#vw.embed #frm{top:46px;height:calc(100% - 46px)}}
 </style>
+
+<!-- v6.222 settings inner pages: heading hi back button, arrow heading ke saath -->
+<style>
+#setBack,#setPopBack{display:none!important}
+.uiHeadingBack{cursor:pointer!important;-webkit-tap-highlight-color:transparent;min-height:44px;padding:10px 16px 10px 2px;margin:-10px 0;box-sizing:border-box}
+.uiSheet .uiCol h4.uiHeadingBack{width:100%}
+#setTitle.uiHeadingBack,#setPopTitle.uiHeadingBack{min-width:150px}
+#uiSubStyle .box h3.uiHeadingBack{width:100%}
+.uiHeadingBack .uiHeadingArrow{display:inline-flex;align-items:center;justify-content:center;flex:none;color:#fff;margin-right:6px;vertical-align:-3px}
+.uiHeadingBack .uiHeadingArrow svg{width:19px;height:19px;display:block}
+.uiSheet .uiCol h4.uiHeadingBack{display:flex;align-items:center}
+#setTitle.uiHeadingBack,#setPopTitle.uiHeadingBack{display:inline-flex;align-items:center}
+#uiSubStyle .box h3.uiHeadingBack{display:flex;align-items:center}
+#settings.uiInner .drHead h3>svg{display:none!important}
+.uiHeadingBack:active{opacity:.65}
+.uiHeadingBack:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+</style>
+<script>
+(function(){try{
+var ARROW='<span class="uiHeadingArrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>';
+function settingsOpen(){var el=document.getElementById("settings");return !!(el&&el.classList.contains("open"));}
+function goSettingsMain(){
+ if(window.__novaHideSheets)window.__novaHideSheets();
+ else document.querySelectorAll(".uiSheet.open").forEach(function(sh){sh.classList.remove("open");});
+ var bd=document.getElementById("uiSheetBackdrop");if(bd)bd.classList.remove("on");
+ var ss=document.getElementById("uiSubStyle");if(ss)ss.classList.remove("open");
+ var wasOpen=settingsOpen();
+ try{setView="main";openSec=null;renderSettings();}catch(e){}
+ if(!wasOpen){
+  try{closePops();}catch(e){}
+  try{openDrawer("settings");}catch(e){
+   var b=document.getElementById("btnSet");if(b)b.click();}
+ }
+}
+window.openSettingsMain=goSettingsMain;
+function drawerBack(){
+ if(typeof setView==="string"&&setView.indexOf("pb-")===0){
+  try{setView="playback";openSec=null;renderSettings();}catch(e){}
+ }else goSettingsMain();
+}
+function makeHeadingBack(el,action){
+ if(!el)return;
+ el.classList.add("uiHeadingBack");
+ el.setAttribute("role","button");el.setAttribute("tabindex","0");
+ el.setAttribute("aria-label","Back");
+ if(!el.querySelector(":scope > .uiHeadingArrow"))
+  el.insertAdjacentHTML("afterbegin",ARROW);
+ /* purana alag arrow button kabhi reh gaya ho to hata do */
+ el.querySelectorAll(".uiBackRow").forEach(function(b){b.remove();});
+ el.__headingAction=action;
+ if(!el.__headingBackBound){el.__headingBackBound=true;
+  el.addEventListener("click",function(e){
+   if(!el.classList.contains("uiHeadingBack"))return;
+   e.preventDefault();e.stopPropagation();
+   if(el.__headingAction)el.__headingAction();
+  },true);
+  el.addEventListener("keydown",function(e){
+   if(!el.classList.contains("uiHeadingBack"))return;
+   if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();
+    if(el.__headingAction)el.__headingAction();}
+  },true);
+ }
+}
+function clearHeadingBack(el){
+ if(!el)return;
+ el.classList.remove("uiHeadingBack");
+ el.removeAttribute("role");el.removeAttribute("tabindex");el.removeAttribute("aria-label");
+ el.__headingAction=null;
+ el.querySelectorAll(":scope > .uiHeadingArrow,.uiBackRow").forEach(function(b){b.remove();});
+}
+function paintHeadingBack(){
+ /* Quality / Server / Audio / Subtitles single pages (settings card se) */
+ document.querySelectorAll(".uiSheet").forEach(function(sh){
+  var single=sh.classList.contains("uiSingle");
+  sh.querySelectorAll(".uiCol").forEach(function(col){
+   var h=col.querySelector("h4");if(!h)return;
+   if(single&&col.style.display!=="none")makeHeadingBack(h,goSettingsMain);
+   else clearHeadingBack(h);
+  });
+ });
+ /* Playback / Sleep timer / Playback ke andar wale pages */
+ var title=document.getElementById("setTitle");
+ var drawer=document.getElementById("settings");
+ var inner=(typeof setView!=="undefined"&&setView!=="main");
+ if(drawer)drawer.classList.toggle("uiInner",!!inner);
+ if(title){if(inner)makeHeadingBack(title,drawerBack);else clearHeadingBack(title);}
+ /* landscape settings popup heading */
+ var popT=document.getElementById("setPopTitle");
+ if(popT)makeHeadingBack(popT,goSettingsMain);
+ /* Subtitle style heading */
+ var bh=document.querySelector("#uiSubStyle .box h3");
+ if(bh)makeHeadingBack(bh,goSettingsMain);
+}
+new MutationObserver(paintHeadingBack).observe(document.body,{childList:true,subtree:true});
+setInterval(paintHeadingBack,700);
+paintHeadingBack();
+}catch(err){try{console.error("heading back",err);}catch(e){}}})();
+</script>
 </body>
 </html>
 
