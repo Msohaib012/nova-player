@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.205</title>
+<title>Nova Player — v6.206</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.205"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.206"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8442,6 +8442,59 @@ if(vw)vw.addEventListener("click",function(e){
   if(typeof pokeBars==="function"){pokeBars();e.stopPropagation();}
  }
 },true);
+}catch(err){}})();
+</script>
+
+<!-- v6.206 settings inner pages = new clone UI; embed no drag; column widths -->
+<style>
+/* columns: quality smallest, our widest, embed medium-small */
+#uiQualSheet .uiCols>.uiCol:nth-child(1){flex:.5!important}
+#uiQualSheet .uiCols>.uiCol:nth-child(2){flex:1.3!important}
+#uiQualSheet .uiCols>.uiCol:nth-child(3){flex:.85!important}
+/* embed: no drag dots */
+#uiQualSheet .uiSrvList[data-lane="embed"] .grip{display:none!important}
+/* settings inner pages: new plain rows, no icons, no old accordion look */
+#settings .srow,#setPop .srow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;height:auto;
+ padding:6px 8px;background:transparent;border:0;border-radius:8px;color:#d4d4d4;font-size:16px;text-align:left;animation:none}
+#settings .srow:hover,#setPop .srow:hover{background:rgba(255,255,255,.06)}
+#settings .srow .ic,#setPop .srow .ic,#settings .srow .chev,#setPop .srow .chev{display:none!important}
+#settings .srow .lb,#setPop .srow .lb{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#settings .srow .vl,#setPop .srow .vl{color:#9ca3af;font-size:14px;flex:none}
+#settings .srow.sel,#setPop .srow.sel{color:#fff;font-weight:600}
+#settings .acc,#setPop .acc{background:transparent;border:0}
+#settings .acc-head,#setPop .acc-head{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;
+ padding:6px 8px;background:transparent;border:0;color:#fff;font-size:16px;text-align:left;animation:none}
+#settings .acc-head .chev,#setPop .acc-head .chev{display:none!important}
+#settings .acc-lab,#setPop .acc-lab{flex:1}
+#settings .acc-val,#setPop .acc-val{color:#9ca3af;font-size:14px}
+#settings .sep,#setPop .sep{border:0;border-top:1px solid rgba(255,255,255,.1);margin:6px 0}
+#settings .tgl,#setPop .tgl{width:50px;height:30px;border-radius:99px;background:#3f3f46;position:relative;flex:none}
+#settings .tgl i,#setPop .tgl i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .22s}
+#settings .tgl.on,#setPop .tgl.on{background:#fff}
+#settings .tgl.on i,#setPop .tgl.on i{transform:translateX(20px);background:#111}
+#settings .subflag,#setPop .subflag{width:34px;height:24px;flex:none;border-radius:4px;overflow:hidden}
+#settings .cardnote,#setPop .cardnote{color:#9ca3af;font-size:14px;padding:10px 8px}
+</style>
+<script>
+(function(){try{
+/* Settings cards open Bolt sheets, never old inner pages */
+document.addEventListener("click",function(e){
+ var card=e.target.closest&&e.target.closest("#setBody .uiCard[data-act],#setPopBody .uiCard[data-act]");
+ if(!card)return;
+ var a=card.getAttribute("data-act");
+ var btn=(a==="quality"||a==="servers")?document.getElementById("btnQualTop")
+        :(a==="audio"||a==="subs")?document.getElementById("btnCcTop"):null;
+ if(!btn)return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ btn.click();
+},true);
+/* embed rows: not draggable (grip hidden by CSS, remove drag behaviour) */
+function stripEmbed(){
+ document.querySelectorAll('#uiQualSheet .uiSrvList[data-lane="embed"] [data-uisrv]').forEach(function(r){
+  r.removeAttribute("draggable");var g=r.querySelector(".grip");if(g)g.remove();});
+}
+var qs=document.getElementById("uiQualSheet");
+if(qs){new MutationObserver(stripEmbed).observe(qs,{childList:true,subtree:true});stripEmbed();}
 }catch(err){}})();
 </script>
 </body>
