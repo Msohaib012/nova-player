@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.215</title>
+<title>Nova Player — v6.216</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.215"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.216"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8247,7 +8247,8 @@ function renderQualSheetUI(){
  function srvRows(lane){return order.filter(function(id){var s=serverById(id);return s&&s.lane===lane;}).map(function(id){var s=serverById(id);
   var unavail=false;try{unavail=!!(typeof LANE_DEAD!=="undefined"&&LANE_DEAD[id])||!!(typeof PROBE!=="undefined"&&PROBE[id]&&!PROBE[id].ok);}catch(e){}
   var trying=(id===tryingServer); /* v6.214: dim server retry par bhi spinner */
-  return '<div class="uiRow'+(id===curServer&&!unavail?" sel":"")+(unavail?" unavail":"")+(trying?" trying":"")+'"'+(lane==="native"?' draggable="true"':"")+' data-uisrv="'+esc(id)+'"><span class="ck">'+(trying?'<span class="uiSpin" aria-label="Trying server"></span>':(id===curServer&&!unavail?CK:""))+'</span>'+USFLAG+
+  var RETRY='<span class="uiRetry" aria-label="Retry server" title="Retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>';
+  return '<div class="uiRow'+(id===curServer&&!unavail?" sel":"")+(unavail?" unavail":"")+(trying?" trying":"")+'"'+(lane==="native"?' draggable="true"':"")+' data-uisrv="'+esc(id)+'"><span class="ck">'+(trying?'<span class="uiSpin" aria-label="Trying server"></span>':(unavail?RETRY:(id===curServer?CK:"")))+'</span>'+USFLAG+
   '<span class="nm">'+esc(s.name)+'</span>'+(lane==="native"?'<span class="grip" aria-label="Drag to reorder">'+GRIP+'</span>':"")+'</div>';}).join("");}
  sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiQCol"><h4>QUALITY</h4><div class="uiList uiQList">'+qh+
   '</div></div><div class="uiCol uiSrvCol"><h4>SERVER</h4><div class="uiList uiSrvList" data-lane="native">'+srvRows("native")+
@@ -8743,7 +8744,10 @@ function paint(){
   if(r.classList.contains("trying"))return; /* v6.214: spinner na mite */
   var u=isUnavail(r.getAttribute("data-uisrv"));
   r.classList.toggle("unavail",u);
-  if(u){r.classList.remove("sel");var ck=r.querySelector(".ck");if(ck)ck.innerHTML="";}
+  var ck=r.querySelector(".ck");
+  if(u){r.classList.remove("sel");
+   if(ck&&!ck.querySelector(".uiRetry"))ck.innerHTML='<span class="uiRetry" aria-label="Retry server" title="Retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>';}
+  else if(ck&&ck.querySelector(".uiRetry"))ck.innerHTML="";
  });
  document.querySelectorAll("#srvPanelBody [data-srv],#settings [data-srv],#setPop [data-srv]").forEach(function(r){
   var u=isUnavail(r.getAttribute("data-srv"));
@@ -8870,6 +8874,58 @@ new MutationObserver(bindCast).observe(document.body,{childList:true,subtree:tru
 bindCast();setInterval(bindCast,1500);
 }catch(err){try{console.error("cast/back",err);}catch(e){}}})();
 </script>
+<!-- v6.216 landscape sheets fit + old bottom audio button hidden -->
+<style>
+/* Phone landscape height chhoti hoti hai lekin width 768+ honay se desktop
+   rules (bottom:96px, list 364px) sheet ko upar se kaat dete thay.
+   Landscape me sheet screen ke andar poori fit, heading visible, list scroll. */
+@media (orientation:landscape) and (max-height:500px){
+ #btnAudio,#btnSubs{display:none!important}
+ .uiSheet,#uiQualSheet,#uiAudioSheet{
+  left:auto!important;right:calc(8px + env(safe-area-inset-right,0px))!important;
+  top:8px!important;bottom:8px!important;
+  width:min(560px,calc(100vw - 16px))!important;
+  max-height:calc(100dvh - 16px)!important;height:auto!important;
+  border-radius:16px!important;padding:12px 16px!important;
+  overflow:hidden!important;box-sizing:border-box!important}
+ .uiSheet.uiSingle{width:min(380px,calc(100vw - 16px))!important}
+ .uiSheet .grab{display:none!important}
+ .uiSheet .uiCols{height:100%;min-height:0}
+ .uiSheet .uiCol{display:flex;flex-direction:column;min-height:0}
+ .uiSheet .uiCol h4{flex:none;margin:0 0 4px!important}
+ .uiSheet .uiList,#uiQualSheet .uiList{
+  flex:1 1 auto;min-height:0;overflow-y:auto!important;
+  max-height:calc(100dvh - 62px)!important}
+ .uiSheet .uiRow,#uiQualSheet .uiRow{
+  height:44px!important;min-height:44px!important;
+  padding-top:2px!important;padding-bottom:2px!important;font-size:14.5px!important}
+ #settings{
+  left:auto!important;right:calc(8px + env(safe-area-inset-right,0px))!important;
+  top:8px!important;bottom:8px!important;margin:0!important;
+  width:min(430px,calc(100vw - 16px))!important;max-width:430px!important;
+  max-height:calc(100dvh - 16px)!important;height:auto!important;
+  border-radius:16px!important;overflow:hidden!important;
+  display:flex;flex-direction:column;box-sizing:border-box!important}
+ #settings .drHead{flex:none;padding:12px 16px 4px!important}
+ #settings .drBody{flex:1 1 auto;min-height:0;overflow-y:auto!important;
+  padding:6px 16px 12px!important}
+ #settings .uiCard{min-height:54px!important;padding:8px 12px!important}
+ #settings .uiCard .cv{font-size:16px!important;margin-top:2px!important}
+ #settings .uiSetRow{height:38px!important;font-size:15px!important}
+ #settings .srow,#settings .pbRow{min-height:42px!important;height:auto!important}
+ #uiSubStyle{align-items:center!important}
+ #uiSubStyle .box{max-height:calc(100dvh - 16px)!important;border-radius:16px!important;padding:14px!important}
+ #epDrawer{max-height:100dvh!important}
+}
+
+/* dim server: tick wali jagah retry icon; click -> spinner (trying),
+   chal jaye -> tick, na chale -> retry + dim dobara */
+#uiQualSheet .uiRetry{display:inline-flex;align-items:center;justify-content:center;
+ width:18px;height:18px;color:#9ca3af;vertical-align:-3px}
+#uiQualSheet .uiRetry svg{width:16px;height:16px}
+#uiQualSheet .uiRow.unavail:active .uiRetry{color:#fff;transform:rotate(90deg)}
+#uiQualSheet .uiRetry{transition:transform .25s ease,color .15s}
+</style>
 </body>
 </html>
 
