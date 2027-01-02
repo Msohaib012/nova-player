@@ -3,22 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<!-- v6.233 anti-cache (user: "chrome boht catches leta he Baar Baar cookies
+<!-- v6.234 anti-cache (user: "chrome boht catches leta he Baar Baar cookies
      delete Kar ke dekhna parta he ke changing hui he ya nahi"): GitHub Pages
      max-age=600 deta he is liye Chrome 10 minute tak purani file pakar leta
      he. Ye metas madadgar hain lekin asal hal neeche wala chhota guard he:
-     agar page pehle bhi is session me khul chuka he to URL me cb=timestamp
-     laga kar ek dafa fresh load kar lo. cb pehle se ho to kuch nahi hota. -->
+     localStorage me pehle dekhe hue version ka hash yaad rakhta he. Agar
+     nayi file aayi (hash badla) aur URL me cb na ho to cb=timestamp ke saath
+     ek dafa khud fresh load kar leta he - taake tab band karne ke baad bhi
+     agla open hamesha fresh file le. cb pehle se ho to kuch nahi hota. -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<script>!function(){try{var q=new URLSearchParams(location.search);if(q.get("cb"))return;var k="nova-ac:"+location.pathname;if(sessionStorage.getItem(k)){q.set("cb",String(Date.now()));location.replace(location.pathname+"?"+q.toString()+location.hash);}else{sessionStorage.setItem(k,"1");}}catch(e){}}();</script>
+<script>!function(){try{var q=new URLSearchParams(location.search);if(q.get("cb"))return;var cur="v6.234";var k="nova-acv:"+location.pathname;var prev=localStorage.getItem(k);localStorage.setItem(k,cur);if(prev&&prev!==cur){q.set("cb",String(Date.now()));location.replace(location.pathname+"?"+q.toString()+location.hash);}}catch(e){}}();</script>
 <link rel="preconnect" href="https://thugtv-proxy.virtualsipra01.workers.dev" crossorigin>
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.233</title>
+<title>Nova Player — v6.234</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1486,7 +1488,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.233"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.234"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
