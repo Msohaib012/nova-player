@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.227</title>
+<title>Nova Player — v6.228</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.227"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.228"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3292,12 +3292,22 @@ async function boltEdgeFetchText(url, ms){
   finally { clearTimeout(t); }
 }
 async function probeBoltEdgeBrute(){
-  if (MEDIA_TYPE !== "movie") return null;
   var tmdb = String(MEDIA_TMDB || "");
   if (!/^\d+$/.test(tmdb)) return null;
   var mm = ("0" + (parseInt(tmdb, 10) % 100)).slice(-2);
+  /* v6.228 TV bhi (uska hukum: "hmm theek karo wo bhi"): VidLy TV embed rasta
+     /tv/{tmdb}/{s}/{e} hai (chunk 540 eN function proven). Edge master TV par
+     /d/NN/tv/MM/{tmdb}/s{SS}/e{EE}/v/main/master.m3u8 — SS/EE hamesha 2-digit
+     padded (s01/e01; unpadded s1/e1 404 proven). NN TV par 19 (1399) aur 22
+     (94997) tak gaya hai is liye range 01..30 (movie 01..20 rehti hai).
+     Proven: 1399 s1e1 NN19 proxy 200 #EXTM3U 1328ms, NN18 404, 4K nahi. */
+  var isTv = MEDIA_TYPE === "tv";
+  var ss = ("0" + (parseInt(MEDIA_SEASON, 10) || 1)).slice(-2);
+  var ee = ("0" + (parseInt(MEDIA_EPISODE, 10) || 1)).slice(-2);
+  var maxN = isTv ? 30 : 20;
   function cand(nn, kind){
-    return "https://api.rousav.tech/p/NQ13J1uS6iGQ3aHpw_OnKh/d/" + nn + "/movies/" + mm + "/" + tmdb + "/v/" + kind + "/master.m3u8";
+    var mid = isTv ? ("/tv/" + mm + "/" + tmdb + "/s" + ss + "/e" + ee) : ("/movies/" + mm + "/" + tmdb);
+    return "https://api.rousav.tech/p/NQ13J1uS6iGQ3aHpw_OnKh/d/" + nn + mid + "/v/" + kind + "/master.m3u8";
   }
   function tryOne(nn){
     var u = cand(nn, "main");
@@ -3311,9 +3321,9 @@ async function probeBoltEdgeBrute(){
      200 340ms proven). Ab 4-4 ke batches, milte hi ruk jao — sirf ek hi NN
      200 deta hai baqi 404, is liye batch ke andar Promise.any sahi hai. */
   var found = null;
-  for (var b = 0; b < 20 && !found; b += 4) {
+  for (var b = 0; b < maxN && !found; b += 4) {
     var jobs = [];
-    for (var i = b + 1; i <= Math.min(b + 4, 20); i++) jobs.push(tryOne(("0" + i).slice(-2)));
+    for (var i = b + 1; i <= Math.min(b + 4, maxN); i++) jobs.push(tryOne(("0" + i).slice(-2)));
     try { found = await Promise.any(jobs); } catch (e) { found = null; }
   }
   if (!found) return null;
