@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.233</title>
+<title>Nova Player — v6.234</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.233"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.234"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -9496,6 +9496,205 @@ show();
   width:min(292px,calc(100vw - 16px))!important}
 }
 </style>
+<!-- v6.234: Vidstuck episodes icon, picture portrait Fit / landscape
+     Fill default, episodes page Vidrift list (real thumbs/titles/
+     synopsis), title one line wider -->
+<style>
+#topbar{gap:10px;padding:16px 12px}
+#topbar .ttblock{flex:1;min-width:0}
+#topbar .ttblock h1{font-size:15px;line-height:20px;white-space:nowrap;display:block;
+ -webkit-line-clamp:none;overflow:hidden;text-overflow:ellipsis}
+#btnEpsTop svg{width:26px;height:26px;fill:#fff}
+#epDrawer{z-index:80;left:0;right:0;top:0;bottom:0;width:100%;max-width:none;height:100dvh;
+ max-height:100dvh;margin:0;border-radius:0;background:rgba(10,10,10,.55)!important;
+ backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
+#epDrawer .drHead{display:none!important}
+#epDrawer .drBody{padding:18px 16px 36px;overflow-y:auto;scrollbar-width:none}
+#epDrawer .drBody::-webkit-scrollbar{display:none}
+.epHead{display:flex;align-items:center;justify-content:space-between}
+.epHead h2{font-size:28px;line-height:1;font-weight:600;letter-spacing:-.02em;margin:0}
+.epX{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;
+ justify-content:center;color:#fff;flex:none}
+.epX:hover{background:rgba(255,255,255,.1)}
+.epX svg{width:22px;height:22px}
+.epCtl{display:flex;align-items:center;justify-content:space-between;gap:10px;
+ padding:16px 0 12px;position:relative;z-index:20}
+#epDrawer .seasonWrap{position:relative;flex:none}
+#epDrawer #epSeasonBtn{display:flex;align-items:center;justify-content:space-between;gap:10px;
+ height:48px;min-width:142px;padding:0 16px 0 20px;border-radius:999px;
+ background:rgba(42,42,46,.85);color:#fff;font-size:16px;font-weight:500;width:auto}
+#epDrawer #epSeasonBtn svg{width:16px;height:16px;color:#fff;flex:none}
+#epDrawer #epSeasonMenu{position:absolute;top:calc(100% + 8px);left:0;width:196px;z-index:30;
+ background:rgba(20,20,22,.94);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1);
+ border-radius:16px;padding:6px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+#epDrawer #epSeasonMenu button{display:flex;width:100%;align-items:center;justify-content:space-between;
+ height:48px;border-radius:12px;padding:0 14px;font-size:15px;font-weight:500;color:#fff;text-align:left}
+#epDrawer #epSeasonMenu button.sel{background:rgba(255,255,255,.12)}
+#epDrawer #epSeasonMenu .epCnt{display:block;font-size:12px;color:#a1a1aa;font-weight:400}
+.epAuto{display:flex;align-items:center;gap:10px;color:#fff;font-size:15px;white-space:nowrap;flex:none}
+.epAuto .uiToggle.on{background:#e50914}
+.epAuto .uiToggle.on i{background:#fff}
+.epRow{display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;color:#fff;
+ padding:4px;margin:0 0 24px;border-radius:18px}
+.epRow:active{transform:scale(.995)}
+.epRow.sel{background:rgba(255,255,255,.10);padding:12px}
+.epThumb{position:relative;width:148px;height:84px;flex:none;border-radius:10px;overflow:hidden;
+ background:#27272a;display:flex;align-items:center;justify-content:center}
+.epThumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.epThumb b{font-size:30px;color:#52525b}
+.epMeta{min-width:0;flex:1;padding-top:2px}
+.epName{display:block;font-size:16.5px;font-weight:500;line-height:1.35}
+.epDur{display:block;margin-top:5px;font-size:13.5px;color:#a1a1aa}
+.epSyn{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+ margin-top:8px;font-size:13.5px;line-height:1.55;color:#a1a1aa}
+@media (orientation:landscape) and (max-height:500px){
+ #epDrawer .drBody{padding:12px 16px 24px}
+ .epHead h2{font-size:24px}
+ .epCtl{padding:10px 0 8px}
+ #epDrawer #epSeasonBtn{height:42px;min-width:128px;font-size:15px}
+ .epRow{margin-bottom:14px}
+ .epThumb{width:132px;height:75px}
+}
+@media (min-width:768px){
+ #epDrawer{left:auto;right:0;width:430px;border-left:1px solid rgba(255,255,255,.1)}
+ .epThumb{width:140px;height:80px}
+}
+</style>
+<script>
+(function(){try{
+var $id=function(i){return document.getElementById(i);};
+var esc=function(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");};
+
+/* --- episodes icon: Vidstuck wala (clapperboard), neighbours ke size ka --- */
+var epBtn=$id("btnEpsTop");
+if(epBtn){var old=epBtn.querySelector("svg");if(old)old.outerHTML=
+ '<svg viewBox="0 0 24 24" aria-hidden><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg>';}
+
+/* --- Picture default: portrait Fit, landscape Fill. Rotate/fullscreen
+   par auto badle; usi orientation me manual change waisa hi rahe. --- */
+function orientCat(){
+ if(window.innerWidth>window.innerHeight&&window.innerHeight<=600)return "landscape";
+ if(window.innerWidth<=window.innerHeight&&window.innerWidth<900)return "portrait";
+ return "desktop";}
+var lastCat=orientCat();
+function applyOrientDefault(cat){
+ if(cat==="desktop")return;
+ aspectMode=(cat==="landscape")?"cover":"contain";
+ try{applyVideoPrefs();}catch(e){}
+ try{if(typeof renderSettings==="function")renderSettings();}catch(e){}}
+applyOrientDefault(lastCat);
+var orientT=null;
+function onOrient(){
+ clearTimeout(orientT);
+ orientT=setTimeout(function(){
+  var cat=orientCat();
+  if(cat!==lastCat){lastCat=cat;applyOrientDefault(cat);}
+ },120);}
+window.addEventListener("resize",onOrient);
+window.addEventListener("orientationchange",onOrient);
+document.addEventListener("fullscreenchange",onOrient);
+
+/* --- Episodes page: Vidrift list, asal thumbnail/naam/synopsis.
+   Data ka rasta absolute rakha hai — test page (github.io) par relative
+   /api wala rasta 404 deta tha, is liye sirf number dikhte the. --- */
+var epDone={},showDone=false;
+function apiBase(){try{return (typeof subsApiBase==="function")?subsApiBase():"";}catch(e){return "";}}
+function fetchEpDetails(season){
+ if(typeof MEDIA_TYPE==="undefined"||MEDIA_TYPE!=="tv"||!MEDIA_TMDB||!season)return;
+ if(!showDone){showDone=true;
+  fetch(apiBase()+"/api/tmdb/tv/"+MEDIA_TMDB).then(function(r){return r.ok?r.json():null;})
+  .then(function(d){
+   if(d&&d.seasons&&d.seasons.length){
+    if(!META.seasons)META.seasons={};
+    d.seasons.forEach(function(s){if(s.season_number>0&&s.episode_count)META.seasons[s.season_number]=s.episode_count;});
+    var dr=$id("epDrawer");
+    if(dr&&!dr.classList.contains("hidden"))renderEpDrawer(false);
+   }}).catch(function(){});}
+ if(epDone[season])return;
+ epDone[season]=true;
+ fetch(apiBase()+"/api/tmdb/tv/"+MEDIA_TMDB+"/season/"+season)
+ .then(function(r){return r.ok?r.json():null;})
+ .then(function(d){
+  if(!d||!d.episodes||!d.episodes.length)return;
+  if(!META.epStills)META.epStills={};
+  if(!META.epNames)META.epNames={};
+  if(!META.epOver)META.epOver={};
+  if(!META.epRun)META.epRun={};
+  var stills=[],names=[],overs=[],runs=[];
+  d.episodes.forEach(function(e){
+   var n=e.episode_number||(stills.length+1);
+   stills[n-1]=e.still_path?"https://image.tmdb.org/t/p/w300"+e.still_path:"";
+   names[n-1]=e.name||("Episode "+n);
+   overs[n-1]=e.overview||"";
+   runs[n-1]=e.runtime||0;});
+  META.epStills[season]=stills;META.epNames[season]=names;
+  META.epOver[season]=overs;META.epRun[season]=runs;
+  if(!META.seasons)META.seasons={};
+  META.seasons[season]=d.episodes.length;
+  var dr=$id("epDrawer");
+  if(dr&&!dr.classList.contains("hidden")&&curSeason===season){
+   var body=$id("epBody"),st=body?body.scrollTop:0;
+   renderEpDrawer(false);
+   if(body)body.scrollTop=st;}
+ }).catch(function(){epDone[season]=false;});
+}
+renderEpDrawer=function(scrollToCurrent){
+ fetchEpDetails(curSeason);
+ var body=$id("epBody");if(!body)return;
+ var seasons=(META.seasons?Object.keys(META.seasons).map(Number):[1])
+  .filter(function(n){return n>0;}).sort(function(a,b){return a-b;});
+ if(!seasons.length)seasons=[1];
+ var h='<div class="epHead"><h2>Episodes</h2>'+
+  '<button class="epX" data-epclose="1" aria-label="Close episodes">'+
+  '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>';
+ h+='<div class="epCtl"><div class="seasonWrap">'+
+  '<button id="epSeasonBtn" aria-label="Season '+curSeason+', choose season">Season '+curSeason+
+  ' <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button>'+
+  '<div id="epSeasonMenu" class="hidden">'+seasons.map(function(sn){
+   var c=(typeof epCount==="function")?epCount(sn):0;
+   return '<button data-season="'+sn+'" class="'+(sn===curSeason?"sel":"")+'"><span>Season '+sn+
+    (c?'<span class="epCnt">'+c+' episodes</span>':"")+'</span>'+
+    (sn===curSeason?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>':"")+
+    '</button>';}).join("")+'</div></div>'+
+  '<span class="epAuto">Autoplay next <button class="uiToggle'+(setAutoNext?" on":"")+
+  '" id="epAutoTgl" aria-label="Autoplay next episode"><i></i></button></span></div>';
+ var n=(typeof epCount==="function")?epCount(curSeason):0;
+ if(!n){
+  h+='<div class="epEmpty"><h2>No Episodes Found</h2><p>This season doesn\'t have any available episodes yet.</p></div>';
+ }else{
+  for(var ep=1;ep<=n;ep++){
+   var sel=(curSeason===MEDIA_SEASON&&ep===MEDIA_EPISODE);
+   var still=(META.epStills&&META.epStills[curSeason]&&META.epStills[curSeason][ep-1])||"";
+   var name=(typeof epName==="function")?epName(curSeason,ep):("Episode "+ep);
+   var run=(META.epRun&&META.epRun[curSeason]&&META.epRun[curSeason][ep-1])||0;
+   var over=(META.epOver&&META.epOver[curSeason]&&META.epOver[curSeason][ep-1])||"";
+   h+='<button class="epRow'+(sel?" sel":"")+'" data-ep="'+ep+'" aria-label="Play episode '+ep+' '+esc(name)+'">'+
+    '<span class="epThumb">'+(still?'<img src="'+esc(still)+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">':"")+
+    '<b>'+ep+'</b></span>'+
+    '<span class="epMeta"><span class="epName">'+ep+'. '+esc(name)+'</span>'+
+    (run?'<span class="epDur">'+run+' min</span>':"")+
+    (sel&&over?'<span class="epSyn">'+esc(over)+'</span>':"")+
+    '</span></button>';
+  }
+ }
+ body.innerHTML=h;
+ if(scrollToCurrent){
+  requestAnimationFrame(function(){
+   var cur=body.querySelector(".epRow.sel");
+   if(cur)cur.scrollIntoView({block:"center"});});
+ }
+ try{if(typeof syncNextEpBtn==="function")syncNextEpBtn();}catch(e){}
+};
+var epBodyEl=$id("epBody");
+if(epBodyEl)epBodyEl.addEventListener("click",function(e){
+ var x=e.target.closest("[data-epclose]");
+ if(x){e.stopPropagation();try{closeDrawers();}catch(err){}return;}
+ var t=e.target.closest("#epAutoTgl");
+ if(t){e.stopPropagation();setAutoNext=!setAutoNext;t.classList.toggle("on",setAutoNext);return;}
+},true);
+if(typeof MEDIA_TYPE!=="undefined"&&MEDIA_TYPE==="tv")fetchEpDetails(curSeason);
+}catch(err){try{console.error("v6234",err);}catch(e){}}})();
+</script>
 </body>
 </html>
 
