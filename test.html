@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.220</title>
+<title>Nova Player — v6.221</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.220"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.221"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8195,26 +8195,61 @@ var vw=$id("vw");
 function mkSheet(id){var d=document.createElement("div");d.className="uiSheet";d.id=id;d.setAttribute("role","dialog");vw.appendChild(d);return d;}
 var sheetAudio=mkSheet("uiAudioSheet"),sheetQual=mkSheet("uiQualSheet");
 var openSheet=null;
-function showSheet(el){[sheetAudio,sheetQual].forEach(function(s){s.classList.toggle("open",s===el&&openSheet!==el);});
- openSheet=(openSheet===el)?null:el;if(openSheet)try{closePops();closeDrawers();}catch(e){}}
-function hideSheets(){openSheet=null;[sheetAudio,sheetQual].forEach(function(s){s.classList.remove("open");});}
+/* v6.221: har list ka scroll isi player session me yaad rahe (refresh par
+   reset) — jahan scroll kar ke close kiya, next open wahin khule.
+   Sirf memory me hai, localStorage me nahi. */
+var sheetScroll={};
+function scrollKey(list){
+ if(list.getAttribute("data-scroll-key"))return list.getAttribute("data-scroll-key");
+ if(list.classList.contains("uiQList"))return "quality";
+ if(list.classList.contains("uiSrvList"))return "server";
+ if(list.id==="uiSubList")return "subtitles";
+ return "audio";}
+function saveSheetScroll(sheet){
+ if(!sheet)return;
+ sheet.querySelectorAll(".uiList").forEach(function(l){
+  /* band sheet ka scrollTop 0 ho sakta hai — sirf khuli sheet se save karo,
+     warna yaad ki hui jagah mit jayegi */
+  if(sheet.classList.contains("open"))sheetScroll[scrollKey(l)]=l.scrollTop;});}
+function restoreSheetScroll(sheet){
+ if(!sheet)return;
+ sheet.querySelectorAll(".uiList").forEach(function(l){
+  var v=sheetScroll[scrollKey(l)];
+  if(typeof v==="number"&&v>0)l.scrollTop=v;});}
+document.addEventListener("scroll",function(e){
+ var t=e.target;
+ if(t&&t.classList&&t.classList.contains("uiList"))sheetScroll[scrollKey(t)]=t.scrollTop;
+},true);
+function showSheet(el){
+ saveSheetScroll(openSheet);
+ [sheetAudio,sheetQual].forEach(function(s){s.classList.toggle("open",s===el&&openSheet!==el);});
+ openSheet=(openSheet===el)?null:el;
+ if(openSheet){try{closePops();closeDrawers();}catch(e){}
+  /* sheet khulne ke baad scroll wapas lagao (band sheet me scrollTop
+     clamp ho jata hai); single-page layout ke baad bhi ek dafa aur */
+  restoreSheetScroll(openSheet);
+  var sh=openSheet;
+  requestAnimationFrame(function(){restoreSheetScroll(sh);});
+  setTimeout(function(){restoreSheetScroll(sh);},70);}}
+function hideSheets(){saveSheetScroll(openSheet);openSheet=null;
+ [sheetAudio,sheetQual].forEach(function(s){s.classList.remove("open");});}
 
 function renderAudioSheetUI(){
  /* v6.220: khuli sheet refresh par scroll wahin rahe, top par na jaye */
- var _tops=(openSheet===sheetAudio)?[].map.call(sheetAudio.querySelectorAll(".uiList"),function(l){return l.scrollTop;}):null;
+ saveSheetScroll(sheetAudio);
  var au=[];try{au=audioTracks()||[];}catch(e){}
  var sb=[];try{sb=subTracks()||[];}catch(e){}
  var auSel=-1;try{auSel=audioSelIdx();}catch(e){}
- var h='<div class="grab"></div><div class="uiCols"><div class="uiCol"><h4>AUDIO</h4><div class="uiList">';
+ var h='<div class="grab"></div><div class="uiCols"><div class="uiCol"><h4>AUDIO</h4><div class="uiList" data-scroll-key="audio">';
  h+=au.length?au.map(function(t,i){return '<button class="uiRow'+(i===auSel?" sel":"")+'" data-uiau="'+i+'"><span class="ck">'+(i===auSel?CK:"")+'</span>'+
    (typeof subFlagHtml==="function"?subFlagHtml(t.label||"",t.lang||""):"")+'<span class="nm">'+esc(t.label||("Audio "+(i+1)))+'</span></button>';}).join("")
    :'<p class="popEmpty">No audio languages available.</p>';
- h+='</div></div><div class="uiCol"><h4>SUBTITLES</h4><div class="uiList" id="uiSubList">';
+ h+='</div></div><div class="uiCol"><h4>SUBTITLES</h4><div class="uiList" id="uiSubList" data-scroll-key="subtitles">';
  h+='<button class="uiRow'+(selectedSubIdx<0?" sel":"")+'" data-uisub="-1"><span class="ck">'+(selectedSubIdx<0?CK:"")+'</span><span class="nm">Off</span></button>';
  h+=sb.map(function(t,i){return '<button class="uiRow'+(i===selectedSubIdx?" sel":"")+'" data-uisub="'+i+'"><span class="ck">'+(i===selectedSubIdx?CK:"")+'</span><span class="nm">'+esc(t.label||("Subtitle "+(i+1)))+'</span></button>';}).join("");
  h+='</div></div></div>'; /* v6.210: Audio/Subtitles footer buttons removed, lists fill sheet */
  sheetAudio.innerHTML=h;
- if(_tops)sheetAudio.querySelectorAll(".uiList").forEach(function(l,i){if(_tops[i])l.scrollTop=_tops[i];});
+ restoreSheetScroll(sheetAudio);
 }
 sheetAudio.addEventListener("click",function(e){
  var a=e.target.closest("[data-uiau]");if(a){try{selectAudio(parseInt(a.getAttribute("data-uiau"),10));}catch(err){}renderAudioSheetUI();return;}
@@ -8237,7 +8272,7 @@ function renderQualSheetUI(){
  /* v6.220: embed server click par list top par chali jati thi — direct
     renderQualSheetUI() scroll reset kar deta tha. Khuli sheet me dono
     lists (quality + server) ka scroll bacha kar restore karo. */
- var _tops=(openSheet===sheetQual)?[].map.call(sheetQual.querySelectorAll(".uiList"),function(l){return l.scrollTop;}):null;
+ saveSheetScroll(sheetQual);
  var qh="";
  try{
   var lvls=(typeof hlsLevels==="function")?hlsLevels():null;
@@ -8259,12 +8294,12 @@ function renderQualSheetUI(){
   '<span class="nm">'+esc(s.name)+'</span>'+(lane==="native"?'<span class="grip" aria-label="Drag to reorder">'+GRIP+'</span>':"")+'</div>';}).join("");}
  var _emb=false;try{_emb=!!isEmbedLane();}catch(e){}
  sheetQual.classList.toggle("uiEmbedOnly",_emb);
- if(_emb){sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiSrvCol" style="flex:1"><h4>SERVERS</h4><div class="uiList uiSrvList" data-lane="native">'+srvRows("native")+
+ if(_emb){sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiSrvCol" style="flex:1"><h4>SERVERS</h4><div class="uiList uiSrvList" data-lane="native" data-scroll-key="server">'+srvRows("native")+
   '<div class="uiEmbedHead">EMBED SERVERS</div>'+srvRows("embed")+'</div></div></div>';}
- else{sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiQCol"><h4>QUALITY</h4><div class="uiList uiQList">'+qh+
-  '</div></div><div class="uiCol uiSrvCol"><h4>SERVER</h4><div class="uiList uiSrvList" data-lane="native">'+srvRows("native")+
+ else{sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiQCol"><h4>QUALITY</h4><div class="uiList uiQList" data-scroll-key="quality">'+qh+
+  '</div></div><div class="uiCol uiSrvCol"><h4>SERVER</h4><div class="uiList uiSrvList" data-lane="native" data-scroll-key="server">'+srvRows("native")+
   '<div class="uiEmbedHead">EMBED SERVERS</div>'+srvRows("embed")+'</div></div></div>';}
- if(_tops)sheetQual.querySelectorAll(".uiList").forEach(function(l,i){if(_tops[i])l.scrollTop=_tops[i];});
+ restoreSheetScroll(sheetQual);
  var dragEl=null;
  sheetQual.querySelectorAll(".uiSrvList").forEach(function(list){
   list.querySelectorAll("[data-uisrv]").forEach(function(row){
@@ -8304,8 +8339,7 @@ window.__novaRefreshOpenSheets=function(){
  if(openSheet===sheetQual)renderQualSheetUI();
  else if(openSheet===sheetAudio)renderAudioSheetUI();
  else return;
- var nl=openSheet.querySelectorAll(".uiList");
- nl.forEach(function(l,i){if(tops[i])l.scrollTop=tops[i];});
+ restoreSheetScroll(openSheet);
 };
 
 /* --- top buttons: quality / CC / next (icon-only mobile) + cast bottom --- */
@@ -8969,13 +9003,14 @@ sync();
 </script>
 <style>
 /* v6.220 embed header alag top par, embed player neeche */
-#vw.embed #topbar{background:#000;padding:4px 12px;pointer-events:auto;height:44px;min-height:44px;box-sizing:border-box;gap:10px;z-index:80}
-#vw.embed #topbar .ttblock{display:block !important;flex:1;min-width:0}
-#vw.embed #topbar .ttblock .wmLock{display:none}
-#vw.embed #topbar .ttblock h1{display:block;font-size:14px;line-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#vw.embed #topbar{background:#000;padding:3px 12px;pointer-events:auto;height:50px;min-height:50px;box-sizing:border-box;gap:10px;z-index:80}
+#vw.embed #topbar .ttblock{display:flex !important;flex-direction:column;justify-content:center;flex:1;min-width:0}
+#vw.embed #topbar .ttblock .wmLock{display:inline-flex;font-size:8.5px;letter-spacing:.24em;padding:0;line-height:11px}
+#vw.embed #topbar .ttblock h3{display:none}
+#vw.embed #topbar .ttblock h1{display:block;font-size:13.5px;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #vw.embed #topbar .cbtn svg{width:22px;height:22px}
 #vw.embed #topbar .topdiv{display:block;height:22px}
-#vw.embed #frm{top:44px;height:calc(100% - 44px)}
+#vw.embed #frm{top:50px;height:calc(100% - 50px)}
 #vw.embed #btnCcTop,#vw.embed #btnCloudTop{display:none !important}
 /* embed Servers page: ek hi column poori width, naam saaf dikhen
    (pehle nth-child(1) 30% quality wala rule is par lag raha tha) */
@@ -8983,7 +9018,7 @@ sync();
 #uiQualSheet.uiEmbedOnly .uiRow .nm{flex:1;min-width:0;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #uiQualSheet.uiEmbedOnly .uiRow.unavail .nm{color:#8b8b93}
 #uiQualSheet.uiEmbedOnly .uiRow .grip{margin-left:auto}
-@media (orientation:landscape) and (max-height:500px){#vw.embed #topbar{height:40px;min-height:40px;padding:2px 10px}#vw.embed #topbar .ttblock h1{font-size:13px;line-height:40px}#vw.embed #frm{top:40px;height:calc(100% - 40px)}}
+@media (orientation:landscape) and (max-height:500px){#vw.embed #topbar{height:46px;min-height:46px;padding:2px 10px}#vw.embed #topbar .ttblock h1{font-size:13px;line-height:16px}#vw.embed #frm{top:46px;height:calc(100% - 46px)}}
 </style>
 </body>
 </html>
