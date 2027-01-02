@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.226</title>
+<title>Nova Player — v6.227</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.226"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.227"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3306,10 +3306,16 @@ async function probeBoltEdgeBrute(){
       return null;
     }).catch(function(){ return null; });
   }
-  var jobs = [];
-  for (var i = 1; i <= 20; i++) jobs.push(tryOne(("0" + i).slice(-2)));
+  /* v6.227: 20 parallel requests browser me Netlify function ko thaka deti
+     hain (v6.226 tap: probeBoltEdgeBrute null 1174ms, jabke akela sahi NN06
+     200 340ms proven). Ab 4-4 ke batches, milte hi ruk jao — sirf ek hi NN
+     200 deta hai baqi 404, is liye batch ke andar Promise.any sahi hai. */
   var found = null;
-  try { found = await Promise.any(jobs); } catch (e) { found = null; }
+  for (var b = 0; b < 20 && !found; b += 4) {
+    var jobs = [];
+    for (var i = b + 1; i <= Math.min(b + 4, 20); i++) jobs.push(tryOne(("0" + i).slice(-2)));
+    try { found = await Promise.any(jobs); } catch (e) { found = null; }
+  }
   if (!found) return null;
   var list = [{ url: vidNetlifyProxyUrl(found.url), name: "[Multi-Audio]", quality: "1080p", format: "hls", subtitles: [] }];
   try {
