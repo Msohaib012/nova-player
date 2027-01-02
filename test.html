@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.240</title>
+<title>Nova Player — v6.241</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1301,7 +1301,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
     <div id="lauTips"></div>
   </div>
   <script>
-  /* v6.240: launcher session me sirf pehli dafa (per title/episode).
+  /* v6.241: launcher session me sirf pehli dafa (per title/episode).
      Reload/re-init par paint se pehle hi chhupa do; direct play phir
      bhi chalega, sirf spinner dikhega. Pehli dafa dikhte hi mark. */
   (function(){
@@ -1311,7 +1311,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
         (parseInt(q.get("tmdb")||(q.get("type")==="tv"?"66732":"969681"),10)) + ":" +
         (parseInt(q.get("s")||"1",10)) + ":" + (parseInt(q.get("e")||"1",10));
       window.__novaLauncherKey = key;
-      /* v6.240: sessionStorage wrapper reload/new session par khaali ho
+      /* v6.241: sessionStorage wrapper reload/new session par khaali ho
          jata tha, launcher dobara checking ke saath khul jata tha.
          localStorage me 30 minute ki yaad: ek title, ek dafa launcher.
          Auto-switch/fail/reload par sirf spinner. */
@@ -1504,7 +1504,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.240"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.241"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3797,7 +3797,7 @@ function probeUltrashow(){
        latak kar der se chalta tha. Ab master sirf DIRECT mangwaya jata
        hai (media host CORS * hai, ~600-800ms) taake rewrite hamesha bane
        aur 480p turant chale. Direct fail ho to signed master fallback. */
-    /* v6.240/v6.257 QUALITY FIX (2027-01-02, browser-proven): embed player
+    /* v6.241/v6.257 QUALITY FIX (2027-01-02, browser-proven): embed player
        asal mein doosre host mediaf.ultrashow.club se khelta hai — wahan
        720p ka pehla segment saaf hai (206, 1024 bytes) jabke purane host
        media.ultrashow.club par wahi 720p seg000 khaali (0 bytes) hai, is
@@ -6326,7 +6326,7 @@ function playPickedStream(st, pos, autoplay){
     hls.on(Hls.Events.LEVEL_SWITCHED, function(ev, data){
       try {
         if (hls.autoLevelEnabled) qualityLabel = "Auto";
-        else if (hls.levels && hls.levels[data.level] && hls.levels[data.level].height) qualityLabel = hls.levels[data.level].height + "p";
+        else if (hls.levels && hls.levels[data.level] && hls.levels[data.level].height) qualityLabel = ultraQualLabel(hls.levels[data.level]) || (hls.levels[data.level].height + "p");
       } catch(e){}
       refreshSettingsIfOpen();
     });
@@ -6420,7 +6420,7 @@ function preloadNative(srvId, streams){
     ph.on(Hls.Events.LEVEL_SWITCHED, function(ev, data){
       try {
         if (ph.autoLevelEnabled) qualityLabel = "Auto";
-        else if (ph.levels && ph.levels[data.level] && ph.levels[data.level].height) qualityLabel = ph.levels[data.level].height + "p";
+        else if (ph.levels && ph.levels[data.level] && ph.levels[data.level].height) qualityLabel = ultraQualLabel(ph.levels[data.level]) || (ph.levels[data.level].height + "p");
       } catch(e){}
       refreshSettingsIfOpen();
     });
@@ -6931,7 +6931,7 @@ function openPlayer(srvId, manual){
   pokeBars();
 }
 function backToLauncher(){
-  exitToDetail(); return; /* v6.240: launcher dobara kabhi nahi */ /* v6.237: launcher band ho chuka, wapas wahi nahi */
+  exitToDetail(); return; /* v6.241: launcher dobara kabhi nahi */ /* v6.237: launcher band ho chuka, wapas wahi nahi */
   destroyPreload();
   stopAll();
   resumePos = 0; failoverToast = false; resumeArmed = false; resumeTarget = 0; /* v6.110: leaving to the launcher is a fresh start; v6.111: the armed seek dies with it too */
@@ -6956,7 +6956,7 @@ function exitToDetail(){
   /* v6.237: back hamesha site ke detail page par — player history me
      ghumna nahi, launcher par wapas nahi. Iframe ho ya top-level
      player page, dono par ek hi rasta. */
-  /* v6.240: hamesha main domain — play.arenaflix.co.uk par relative
+  /* v6.241: hamesha main domain — play.arenaflix.co.uk par relative
      /detail "Not found" deta tha, is liye subdomain kabhi nahi. */
   var detailPath = "/detail?type=" + MEDIA_TYPE + "&id=" + MEDIA_TMDB;
   var target = "https://arenaflix.co.uk" + detailPath;
@@ -7452,7 +7452,7 @@ function flashTip(btn){
        after 3s, and never delays the pick. v6.67: only count visible
        time — while the ad tab covers this tab, no timer runs. */
     if (window.__novaLauncherSeen) {
-      /* v6.240: launcher pehle dikh chuka — splash nahi, sirf spinner */
+      /* v6.241: launcher pehle dikh chuka — splash nahi, sirf spinner */
       splashHold = false; showSpin(true);
     } else {
       splashHold = true;
@@ -7981,6 +7981,26 @@ function srow(iconKey, label, value, action, di){
 function trow(iconKey, label, on, action, di){
   return '<button class="srow" data-act="' + action + '"' + (di ? ' style="animation-delay:' + (di * 0.06).toFixed(2) + 's"' : "") + '><span class="ic">' + ico(ICONS[iconKey]) + '</span><span class="lb">' + label + '</span><span class="tgl ' + (on ? "on" : "off") + '"><i></i></span></button>';
 }
+function ultraQualLabel(lv){
+  /* v6.241/v6.258 (2027-01-02): ultrashow ke variants 720/480/360 folders
+     hain lekin asal heights 534/480/360 hain (cinematic crop) — player
+     height ko hi label bana deta tha is liye 534p dikhta tha jabke embed
+     usi ko 720p kehta hai. Sirf ultrashow par width-based standard naam:
+     1280w->720p, 1150w->480p, 862w->360p. Baqi servers par asal height. */
+  try {
+    if (typeof curServer !== "undefined" && curServer === "ultrashow" && lv) {
+      var w = lv.width || 0, h = lv.height || 0;
+      var u = String(lv.details && lv.details.url || lv.url || "");
+      if (/\/720\//.test(u) || w >= 1200) return "720p";
+      if (/\/480\//.test(u) || w >= 1000) return "480p";
+      if (/\/360\//.test(u) || w >= 800) return "360p";
+      if (h >= 700) return "720p";
+      if (h >= 450) return "480p";
+      if (h > 0) return "360p";
+    }
+  } catch (e) {}
+  return (lv && lv.height) ? lv.height + "p" : null;
+}
 function hlsLevels(){ return (isNativeLane() && hls && hls.levels && hls.levels.length) ? hls.levels : null; }
 /* v6.6: MP4 lanes (Velvet etc.) carry several quality variants as
    separate probe streams; their qualities come from the probe list,
@@ -8071,7 +8091,7 @@ function buildSettingsHtml(forPop){
     if (lvls) {
       var hq = '<button class="srow" data-q="-1"><span class="ic">' + ico(ICONS.quality) + '</span><span class="lb">Auto</span>' + (qualityLabel === "Auto" ? '<span class="vl">' + ckSvg() + '</span>' : "") + '</button>';
       lvls.forEach(function(lv, i){
-        hq += '<button class="srow" data-q="' + i + '" style="animation-delay:' + ((i + 1) * 0.06).toFixed(2) + 's"><span class="ic">' + ico(ICONS.quality) + '</span><span class="lb">' + (lv.height ? lv.height + "p" : "Level " + (i + 1)) + "</span>" + (qualityLabel === (lv.height + "p") ? '<span class="vl">' + ckSvg() + '</span>' : "") + "</button>";
+        hq += '<button class="srow" data-q="' + i + '" style="animation-delay:' + ((i + 1) * 0.06).toFixed(2) + 's"><span class="ic">' + ico(ICONS.quality) + '</span><span class="lb">' + (ultraQualLabel(lv) || ("Level " + (i + 1))) + "</span>" + (qualityLabel === ultraQualLabel(lv) ? '<span class="vl">' + ckSvg() + '</span>' : "") + "</button>";
       });
       html = hq;
     } else {
@@ -8146,7 +8166,7 @@ function onSettingsClick(e){
   if (q) {
     var qi = parseInt(q.getAttribute("data-q"), 10);
     /* v6.33: immediate switch — nextLevel alone only queues the level until the buffer drains (old quality kept playing until a seek). currentLevel forces the switch at once, from the same position. Auto (-1) stays nextLevel-only (ABR). */
-    if (hls) { hls.nextLevel = qi; if (qi >= 0) { try { hls.currentLevel = qi; } catch(e){} } qualityLabel = qi < 0 ? "Auto" : ((hls.levels[qi] && hls.levels[qi].height ? hls.levels[qi].height + "p" : "Level " + (qi + 1))); try { if (typeof hls.startLoad === "function") hls.startLoad(); } catch (e) {} /* v6.42: same re-kick as the audio switch — currentLevel flushes the whole buffer, an idle loader never refills it */ }
+    if (hls) { hls.nextLevel = qi; if (qi >= 0) { try { hls.currentLevel = qi; } catch(e){} } qualityLabel = qi < 0 ? "Auto" : (ultraQualLabel(hls.levels[qi]) || ("Level " + (qi + 1))); try { if (typeof hls.startLoad === "function") hls.startLoad(); } catch (e) {} /* v6.42: same re-kick as the audio switch — currentLevel flushes the whole buffer, an idle loader never refills it */ }
     renderSettings(); return;
   }
   var au = e.target.closest("[data-au]");
@@ -8457,7 +8477,7 @@ function renderQualSheetUI(){
  try{
   var lvls=(typeof hlsLevels==="function")?hlsLevels():null;
   if(lvls){qh+=qRow(qualityLabel==="Auto","data-uiq","-1","Auto");
-   qh+=lvls.map(function(lv,i){var lb=lv.height?lv.height+"p":"Level "+(i+1);
+   qh+=lvls.map(function(lv,i){var lb=ultraQualLabel(lv)||("Level "+(i+1));
     return qRow(qualityLabel===lb,"data-uiq",i,lb);}).join("");}
   else{var mq=(typeof mp4Qualities==="function")?mp4Qualities():[];
    if(mq.length){qh+=qRow(qualityLabel==="Auto","data-uiqm","auto","Auto");
@@ -8503,7 +8523,7 @@ sheetQual.addEventListener("click",function(e){
  var q=e.target.closest("[data-uiq]");
  if(q){var qi=parseInt(q.getAttribute("data-uiq"),10);
   try{if(hls){hls.nextLevel=qi;if(qi>=0)try{hls.currentLevel=qi;}catch(err){}
-   qualityLabel=qi<0?"Auto":((hls.levels[qi]&&hls.levels[qi].height)?hls.levels[qi].height+"p":"Level "+(qi+1));}}catch(err){}
+   qualityLabel=qi<0?"Auto":(ultraQualLabel(hls.levels[qi])||("Level "+(qi+1)));}}catch(err){}
   renderQualSheetUI();return;}
  var qm=e.target.closest("[data-uiqm]");
  if(qm){try{selectMp4Quality(qm.getAttribute("data-uiqm"));}catch(err){}renderQualSheetUI();}
