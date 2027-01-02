@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.239</title>
+<title>Nova Player — v6.240</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1301,7 +1301,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
     <div id="lauTips"></div>
   </div>
   <script>
-  /* v6.239: launcher session me sirf pehli dafa (per title/episode).
+  /* v6.240: launcher session me sirf pehli dafa (per title/episode).
      Reload/re-init par paint se pehle hi chhupa do; direct play phir
      bhi chalega, sirf spinner dikhega. Pehli dafa dikhte hi mark. */
   (function(){
@@ -1311,7 +1311,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
         (parseInt(q.get("tmdb")||(q.get("type")==="tv"?"66732":"969681"),10)) + ":" +
         (parseInt(q.get("s")||"1",10)) + ":" + (parseInt(q.get("e")||"1",10));
       window.__novaLauncherKey = key;
-      /* v6.239: sessionStorage wrapper reload/new session par khaali ho
+      /* v6.240: sessionStorage wrapper reload/new session par khaali ho
          jata tha, launcher dobara checking ke saath khul jata tha.
          localStorage me 30 minute ki yaad: ek title, ek dafa launcher.
          Auto-switch/fail/reload par sirf spinner. */
@@ -1504,7 +1504,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.239"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.240"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3797,45 +3797,68 @@ function probeUltrashow(){
        latak kar der se chalta tha. Ab master sirf DIRECT mangwaya jata
        hai (media host CORS * hai, ~600-800ms) taake rewrite hamesha bane
        aur 480p turant chale. Direct fail ho to signed master fallback. */
+    /* v6.240/v6.257 QUALITY FIX (2027-01-02, browser-proven): embed player
+       asal mein doosre host mediaf.ultrashow.club se khelta hai — wahan
+       720p ka pehla segment saaf hai (206, 1024 bytes) jabke purane host
+       media.ultrashow.club par wahi 720p seg000 khaali (0 bytes) hai, is
+       liye pehle sirf 480p rakha gaya tha. Ab: (1) master pehle mediaf par
+       try hota hai (purana e/st token wahan bhi 200 proven), fail ho to
+       media host; (2) 480p-only ki jagah SAARI variants (720/480/360)
+       rewritten playlist mein rehti hain — Quality menu mein upar wali
+       qualities aati hain; (3) hls.js start par sab se uper wali quality
+       se shuru hota hai, agar us ka pehla segment khaali mile to hls.js
+       khud neeche wali (480p) par gir jata hai — playback kabhi nahi
+       latakta. Embed menu ka "1080p" naam asal mein 720 folder hi chalata
+       hai (browser proven: 1080 dabane par 720/seg chaley, video 1280x534);
+       asal 1080 folder 404 hai, is liye jhooti 1080 nahi lagayi. */
     var rewritten = null;
     try {
       var qIdx = hlsUrl.indexOf("?");
       var tok = qIdx >= 0 ? hlsUrl.substring(qIdx) : "";
       var baseUrl = qIdx >= 0 ? hlsUrl.substring(0, qIdx) : hlsUrl;
       var dirUrl = baseUrl.replace(/master\.m3u8$/, "");
-      rewritten = ultraFetchText(hlsUrl, 6000).then(function(masterTxt){
-        if (!masterTxt || masterTxt.indexOf("#EXTM3U") !== 0) return null;
-        var lines = masterTxt.split(/\r?\n/);
-        var outLines = ["#EXTM3U", "#EXT-X-VERSION:6"];
-        var audioLines = [];
-        var keptVariant = null;
-        for (var i = 0; i < lines.length; i++) {
-          var ln = lines[i].trim();
-          if (!ln) continue;
-          if (ln.indexOf("#EXT-X-MEDIA:") === 0 && /TYPE=AUDIO/i.test(ln)) {
-            var um = ln.match(/URI="([^"]+)"/);
-            if (!um) continue;
-            var auri = um[1];
-            var aabs = /^https?:\/\//i.test(auri) ? auri : dirUrl + auri.replace(/^\.\//, "");
-            if (aabs.indexOf("?") < 0) aabs += tok;
-            audioLines.push(ln.replace(/URI="([^"]+)"/, 'URI="' + aabs + '"'));
-          } else if (ln.indexOf("#EXT-X-STREAM-INF:") === 0) {
-            var next = "";
-            for (var j = i + 1; j < lines.length; j++) { var t = lines[j].trim(); if (t) { next = t; break; } }
-            if (!next || next.charAt(0) === "#") continue;
-            var vabs = /^https?:\/\//i.test(next) ? next : dirUrl + next.replace(/^\.\//, "");
-            if (/\/480\//.test(vabs) && !keptVariant) keptVariant = { inf: ln, url: vabs };
+      var dirUrlF = dirUrl.replace("media.ultrashow.club", "mediaf.ultrashow.club");
+      var ultraMasters = [];
+      if (dirUrlF !== dirUrl) ultraMasters.push(dirUrlF + "master.m3u8" + tok);
+      ultraMasters.push(hlsUrl);
+      var ultraTryMaster = function(idx){
+        if (idx >= ultraMasters.length) return Promise.resolve(null);
+        return ultraFetchText(ultraMasters[idx], 6000).then(function(masterTxt){
+          if (!masterTxt || masterTxt.indexOf("#EXTM3U") !== 0) return ultraTryMaster(idx + 1);
+          var mDir = ultraMasters[idx].replace(/master\.m3u8[^"]*$/, "");
+          var lines = masterTxt.split(/\r?\n/);
+          var audioLines = [];
+          var variantLines = [];
+          var kept = 0;
+          for (var i = 0; i < lines.length; i++) {
+            var ln = lines[i].trim();
+            if (!ln) continue;
+            if (ln.indexOf("#EXT-X-MEDIA:") === 0 && /TYPE=AUDIO/i.test(ln)) {
+              var um = ln.match(/URI="([^"]+)"/);
+              if (!um) continue;
+              var auri = um[1];
+              var aabs = /^https?:\/\//i.test(auri) ? auri : mDir + auri.replace(/^\.\//, "");
+              if (aabs.indexOf("?") < 0) aabs += tok;
+              audioLines.push(ln.replace(/URI="([^"]+)"/, 'URI="' + aabs + '"'));
+            } else if (ln.indexOf("#EXT-X-STREAM-INF:") === 0) {
+              var next = "";
+              for (var j = i + 1; j < lines.length; j++) { var t = lines[j].trim(); if (t) { next = t; break; } }
+              if (!next || next.charAt(0) === "#") continue;
+              var vabs = /^https?:\/\//i.test(next) ? next : mDir + next.replace(/^\.\//, "");
+              if (vabs.indexOf("?") < 0) vabs += tok;
+              variantLines.push(ln);
+              variantLines.push(vabs);
+              kept++;
+            }
           }
-        }
-        if (!keptVariant) return null;
-        if (keptVariant.url.indexOf("?") < 0) keptVariant.url += tok;
-        outLines = outLines.concat(audioLines);
-        outLines.push(keptVariant.inf);
-        outLines.push(keptVariant.url);
-        if (!window.Blob || !window.URL || !URL.createObjectURL) return null;
-        var blob = new Blob([outLines.join("\n") + "\n"], { type: "application/vnd.apple.mpegurl" });
-        return URL.createObjectURL(blob);
-      }).catch(function(){ return null; });
+          if (!kept) return ultraTryMaster(idx + 1);
+          if (!window.Blob || !window.URL || !URL.createObjectURL) return null;
+          var outLines = ["#EXTM3U", "#EXT-X-VERSION:6"].concat(audioLines).concat(variantLines);
+          var blob = new Blob([outLines.join("\n") + "\n"], { type: "application/vnd.apple.mpegurl" });
+          return URL.createObjectURL(blob);
+        }).catch(function(){ return ultraTryMaster(idx + 1); });
+      };
+      rewritten = ultraTryMaster(0);
     } catch (e) { rewritten = null; }
     var finish = function(finalUrl){
       var list = [{ url: finalUrl, name: "Ultrashow", quality: "Auto", format: "hls", forceHls: true, subtitles: subs }];
@@ -6908,7 +6931,7 @@ function openPlayer(srvId, manual){
   pokeBars();
 }
 function backToLauncher(){
-  exitToDetail(); return; /* v6.239: launcher dobara kabhi nahi */ /* v6.237: launcher band ho chuka, wapas wahi nahi */
+  exitToDetail(); return; /* v6.240: launcher dobara kabhi nahi */ /* v6.237: launcher band ho chuka, wapas wahi nahi */
   destroyPreload();
   stopAll();
   resumePos = 0; failoverToast = false; resumeArmed = false; resumeTarget = 0; /* v6.110: leaving to the launcher is a fresh start; v6.111: the armed seek dies with it too */
@@ -6933,7 +6956,7 @@ function exitToDetail(){
   /* v6.237: back hamesha site ke detail page par — player history me
      ghumna nahi, launcher par wapas nahi. Iframe ho ya top-level
      player page, dono par ek hi rasta. */
-  /* v6.239: hamesha main domain — play.arenaflix.co.uk par relative
+  /* v6.240: hamesha main domain — play.arenaflix.co.uk par relative
      /detail "Not found" deta tha, is liye subdomain kabhi nahi. */
   var detailPath = "/detail?type=" + MEDIA_TYPE + "&id=" + MEDIA_TMDB;
   var target = "https://arenaflix.co.uk" + detailPath;
@@ -7429,7 +7452,7 @@ function flashTip(btn){
        after 3s, and never delays the pick. v6.67: only count visible
        time — while the ad tab covers this tab, no timer runs. */
     if (window.__novaLauncherSeen) {
-      /* v6.239: launcher pehle dikh chuka — splash nahi, sirf spinner */
+      /* v6.240: launcher pehle dikh chuka — splash nahi, sirf spinner */
       splashHold = false; showSpin(true);
     } else {
       splashHold = true;
