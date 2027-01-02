@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.207</title>
+<title>Nova Player — v6.208</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.207"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.208"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8181,36 +8181,40 @@ function serverOrder(){try{var o=JSON.parse(localStorage.getItem("novaUiServerOr
   var out=o.filter(function(id){return ids.indexOf(id)>=0;});
   ids.forEach(function(id){if(out.indexOf(id)<0)out.push(id);});return out;}}catch(e){}
  return SERVERS.map(function(s){return s.id;});}
+function qSub(lb){var m={"2160p":"Ultra HD","4K":"Ultra HD","1600p":"QHD+","1440p":"QHD","1080p":"Full HD","800p":"HD","720p":"HD","540p":"SD","480p":"SD","360p":"SD","240p":"SD","144p":"SD"};return m[lb]||"";}
+function qName(lb){return lb==="2160p"?"4K":lb;}
+function qRow(sel,attr,val,lb){var sub=qSub(lb);return '<button class="uiRow uiQRow'+(sel?" sel":"")+'" '+attr+'="'+val+'"><span class="ck">'+(sel?CK:"")+'</span><span class="nm qnm"><span class="qmain">'+esc(qName(lb))+'</span>'+(sub?'<span class="qsub">'+sub+'</span>':"")+'</span></button>';}
 function renderQualSheetUI(){
  var qh="";
  try{
   var lvls=(typeof hlsLevels==="function")?hlsLevels():null;
-  if(lvls){qh+='<button class="uiRow'+(qualityLabel==="Auto"?" sel":"")+'" data-uiq="-1"><span class="ck">'+(qualityLabel==="Auto"?CK:"")+'</span><span class="nm">Auto</span></button>';
+  if(lvls){qh+=qRow(qualityLabel==="Auto","data-uiq","-1","Auto");
    qh+=lvls.map(function(lv,i){var lb=lv.height?lv.height+"p":"Level "+(i+1);
-    return '<button class="uiRow'+(qualityLabel===lb?" sel":"")+'" data-uiq="'+i+'"><span class="ck">'+(qualityLabel===lb?CK:"")+'</span><span class="nm">'+lb+'</span></button>';}).join("");}
+    return qRow(qualityLabel===lb,"data-uiq",i,lb);}).join("");}
   else{var mq=(typeof mp4Qualities==="function")?mp4Qualities():[];
-   if(mq.length){qh+='<button class="uiRow'+(qualityLabel==="Auto"?" sel":"")+'" data-uiqm="auto"><span class="ck">'+(qualityLabel==="Auto"?CK:"")+'</span><span class="nm">Auto</span></button>';
-    qh+=mq.map(function(o){return '<button class="uiRow'+(qualityLabel===o.qual?" sel":"")+'" data-uiqm="'+esc(o.qual)+'"><span class="ck">'+(qualityLabel===o.qual?CK:"")+'</span><span class="nm">'+esc(o.qual)+'</span></button>';}).join("");}
-   else qh='<button class="uiRow sel"><span class="ck">'+CK+'</span><span class="nm">Auto</span></button>';}
- }catch(e){qh='<button class="uiRow sel"><span class="ck">'+CK+'</span><span class="nm">Auto</span></button>';}
+   if(mq.length){qh+=qRow(qualityLabel==="Auto","data-uiqm","auto","Auto");
+    qh+=mq.map(function(o){return qRow(qualityLabel===o.qual,"data-uiqm",esc(o.qual),o.qual);}).join("");}
+   else qh=qRow(true,"data-uiq","-1","Auto");}
+ }catch(e){qh=qRow(true,"data-uiq","-1","Auto");}
  var order=serverOrder();
+ var USFLAG='<span class="subflag srvflag"><svg viewBox="0 0 34 24" preserveAspectRatio="none"><rect width="34" height="24" fill="#fff"/><rect width="34" height="3.4" fill="#b22234"/><rect y="6.9" width="34" height="3.4" fill="#b22234"/><rect y="13.7" width="34" height="3.4" fill="#b22234"/><rect y="20.6" width="34" height="3.4" fill="#b22234"/><rect width="16" height="13" fill="#3c3b6e"/><circle cx="4" cy="3.5" r="1" fill="#fff"/><circle cx="8" cy="3.5" r="1" fill="#fff"/><circle cx="12" cy="3.5" r="1" fill="#fff"/><circle cx="4" cy="7" r="1" fill="#fff"/><circle cx="8" cy="7" r="1" fill="#fff"/><circle cx="12" cy="7" r="1" fill="#fff"/><circle cx="4" cy="10.5" r="1" fill="#fff"/><circle cx="8" cy="10.5" r="1" fill="#fff"/><circle cx="12" cy="10.5" r="1" fill="#fff"/></svg></span>';
  function srvRows(lane){return order.filter(function(id){var s=serverById(id);return s&&s.lane===lane;}).map(function(id){var s=serverById(id);
-  return '<div class="uiRow'+(id===curServer?" sel":"")+'" draggable="true" data-uisrv="'+esc(id)+'"><span class="ck">'+(id===curServer?CK:"")+'</span>'+
-  '<span class="nm">'+esc(s.name)+'</span><span class="grip" aria-label="Drag to reorder">'+GRIP+'</span></div>';}).join("");}
- sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol" style="flex:.56"><h4>QUALITY</h4><div class="uiList">'+qh+
-  '</div></div><div class="uiCol"><h4>OUR SERVERS</h4><div class="uiList uiSrvList" data-lane="native">'+srvRows("native")+'</div></div>'+
-  '<div class="uiCol"><h4>EMBED SERVERS</h4><div class="uiList uiSrvList" data-lane="embed">'+srvRows("embed")+'</div></div></div>';
+  return '<div class="uiRow'+(id===curServer?" sel":"")+'"'+(lane==="native"?' draggable="true"':"")+' data-uisrv="'+esc(id)+'"><span class="ck">'+(id===curServer?CK:"")+'</span>'+USFLAG+
+  '<span class="nm">'+esc(s.name)+'</span>'+(lane==="native"?'<span class="grip" aria-label="Drag to reorder">'+GRIP+'</span>':"")+'</div>';}).join("");}
+ sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiQCol"><h4>QUALITY</h4><div class="uiList uiQList">'+qh+
+  '</div></div><div class="uiCol uiSrvCol"><h4>SERVER</h4><div class="uiList uiSrvList" data-lane="native">'+srvRows("native")+
+  '<div class="uiEmbedHead">EMBED SERVERS</div>'+srvRows("embed")+'</div></div></div>';
  var dragEl=null;
  sheetQual.querySelectorAll(".uiSrvList").forEach(function(list){
   list.querySelectorAll("[data-uisrv]").forEach(function(row){
    row.addEventListener("dragstart",function(){dragEl=row;row.classList.add("dragging");});
    row.addEventListener("dragend",function(){row.classList.remove("dragging");
     var lane=list.getAttribute("data-lane");
-    var groupIds=[].map.call(list.querySelectorAll("[data-uisrv]"),function(r){return r.getAttribute("data-uisrv");});
+    var groupIds=[].map.call(list.querySelectorAll("[data-uisrv][draggable]"),function(r){return r.getAttribute("data-uisrv");});
     var gi=0,merged=serverOrder().map(function(id){var s=serverById(id);return (s&&s.lane===lane)?groupIds[gi++]:id;});
     try{localStorage.setItem("novaUiServerOrder",JSON.stringify(merged));}catch(e){}});
    row.addEventListener("dragover",function(e){e.preventDefault();if(!dragEl||dragEl===row||dragEl.parentNode!==list)return;
-    var r=row.getBoundingClientRect();list.insertBefore(dragEl,(e.clientY-r.top)>r.height/2?row.nextSibling:row);});
+    var r=row.getBoundingClientRect();var tgt=(e.clientY-r.top)>r.height/2?row.nextSibling:row;var eh=list.querySelector(".uiEmbedHead");if(eh&&tgt===eh.nextSibling)tgt=eh;list.insertBefore(dragEl,tgt);});
    row.addEventListener("click",function(e){if(e.target.closest(".grip"))return;
     hideSheets();try{openPlayer(row.getAttribute("data-uisrv"),true);}catch(err){}});
   });
@@ -8444,7 +8448,7 @@ if(vw)vw.addEventListener("click",function(e){
 }catch(err){}})();
 </script>
 
-<!-- v6.207 settings inner pages = new clone UI; embed no drag; column widths -->
+<!-- v6.208 settings inner pages = new clone UI; embed no drag; column widths -->
 <style>
 /* columns: quality smallest, our widest, embed medium-small */
 #uiQualSheet .uiCols>.uiCol:nth-child(1){flex:.5!important}
@@ -8496,6 +8500,25 @@ var qs=document.getElementById("uiQualSheet");
 if(qs){new MutationObserver(stripEmbed).observe(qs,{childList:true,subtree:true});stripEmbed();}
 }catch(err){}})();
 </script>
+<!-- v6.208 single server block, clone quality -->
+<style>
+#uiQualSheet{padding:10px 22px calc(14px + env(safe-area-inset-bottom,0px))}
+#uiQualSheet .uiCols>.uiCol:nth-child(1){flex:0 0 30%!important}
+#uiQualSheet .uiCols>.uiCol:nth-child(2){flex:1 1 auto!important}
+#uiQualSheet .uiCol+.uiCol{border-left:1px solid rgba(255,255,255,.1);padding-left:14px;margin-left:0}
+#uiQualSheet .uiQCol{padding-right:12px}
+#uiQualSheet h4{font-size:12.5px;letter-spacing:.1em;color:#9a9aa2;font-weight:600;margin:0 0 4px;padding-bottom:4px;white-space:nowrap}
+#uiQualSheet .uiList{max-height:364px}
+#uiQualSheet .uiRow{height:52px;min-height:52px;gap:12px;font-size:15.5px;padding:0 2px}
+#uiQualSheet .uiRow .ck{width:20px}
+#uiQualSheet .uiRow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+#uiQualSheet .qnm{display:block;line-height:1.15}
+#uiQualSheet .qmain{display:block;white-space:nowrap}
+#uiQualSheet .qsub{display:block;font-size:12px;color:#a1a1aa;font-weight:400;white-space:nowrap}
+#uiQualSheet .srvflag{width:32px;height:22px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+#uiQualSheet .uiEmbedHead{font-size:12.5px;letter-spacing:.1em;color:#9a9aa2;font-weight:600;text-transform:uppercase;padding:16px 2px 6px}
+@media(min-width:768px){#uiQualSheet{width:375px}#uiQualSheet .uiRow{font-size:13.5px}}
+</style>
 </body>
 </html>
 
