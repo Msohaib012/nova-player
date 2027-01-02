@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.226</title>
+<title>Nova Player — v6.227</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.226"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.227"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -9101,7 +9101,7 @@ paintHeadingBack();
 /* v6.223 single-column page par left divider line nahi */
 .uiSheet.uiSingle .uiCols>.uiCol,#uiQualSheet.uiEmbedOnly .uiCols>.uiCol{border-left:0!important;padding-left:0!important;margin-left:0!important}
 </style>
-<!-- v6.226 Playback/Sleep heading back pakka + Subtitle style pehla click back -->
+<!-- v6.227 Playback/Sleep heading back pakka + Subtitle style pehla click back -->
 <style>
 #setTitle.uiHeadingBack,#setPopTitle.uiHeadingBack{color:#fff!important}
 #setTitle .uiHeadingArrow,#setPopTitle .uiHeadingArrow{display:inline-flex!important;align-items:center;color:#fff!important;margin-right:8px}
@@ -9162,7 +9162,7 @@ document.addEventListener("click",function(e){
 setInterval(paintAll,400);paintAll();
 }catch(err){try{console.error("v224 heading back",err);}catch(e){}}})();
 </script>
-<!-- v6.226 drag dots touch: pakarte hi instant drag, hold nahi -->
+<!-- v6.227 drag dots touch: pakarte hi instant drag, hold nahi -->
 <style>
 #uiQualSheet .uiRow .grip{touch-action:none!important;padding:14px 10px!important;margin:-14px -6px -14px 0;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #uiQualSheet .uiRow.uiDragging{opacity:.85;background:#2a2a2a;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);position:relative;z-index:5}
@@ -9228,7 +9228,7 @@ document.addEventListener("contextmenu",function(e){
 },true);
 }catch(err){try{console.error("touch drag",err);}catch(e){}}})();
 </script>
-<!-- v6.226 controls ek hi state machine: tap show, 3.5s idle hide,
+<!-- v6.227 controls ek hi state machine: tap show, 3.5s idle hide,
      paused/loading/sheet/embed par stable, switch par flicker nahi -->
 <style>
 #topbar,#botblock,#centerCtl{transition:opacity .35s ease,transform .35s ease,visibility .35s!important}
@@ -9294,6 +9294,84 @@ new MutationObserver(function(){
 }).observe(document.body,{attributes:true,attributeFilter:["class"],subtree:true});
 show();
 }catch(err){try{console.error("controls state",err);}catch(e){}}})();
+</script>
+<!-- v6.227 Playback/Sleep arrow asal wajah: purana rule
+     #settings .tt h3 svg{display:none} arrow svg ko bhi chhupa raha tha,
+     baad wala display:block kamzor selector ki wajah se haar raha tha.
+     Ab zyada mazboot selector + !important. Controls: koi bhi page khula
+     ho to hide nahi, band honay ke 2 second baad hide. -->
+<style>
+#settings .tt h3 #setTitle .uiHeadingArrow{display:inline-flex!important;align-items:center;color:#fff!important;margin-right:8px;flex:none}
+#settings .tt h3 #setTitle .uiHeadingArrow svg{display:block!important;width:22px!important;height:22px!important;stroke:#fff!important;fill:none!important}
+#setPop .popHead #setPopTitle .uiHeadingArrow{display:inline-flex!important;align-items:center;color:#fff!important;margin-right:8px;flex:none}
+#setPop .popHead #setPopTitle .uiHeadingArrow svg{display:block!important;width:22px!important;height:22px!important;stroke:#fff!important;fill:none!important}
+</style>
+<script>
+(function(){try{
+var timer=null,state="shown",pageWasOpen=false;
+function pageOpen(){
+ try{
+  if(typeof openPopId!=="undefined"&&openPopId)return true;
+  if(typeof openDrawerId!=="undefined"&&openDrawerId)return true;
+  if(document.querySelector(".uiSheet.open,#uiSubStyle.open,.drawer.open,.popover.open,#settings.open,#epDrawer.open,#setPop.open,#srvPanel.open"))return true;
+ }catch(e){}
+ return false;
+}
+function pinned(){
+ try{
+  if(pageOpen())return true;
+  if(typeof isEmbedLane==="function"&&isEmbedLane())return true;
+  var lau=document.getElementById("launcher");
+  if(lau&&!lau.classList.contains("hidden"))return true;
+  var spin=document.getElementById("bigSpin");
+  if(spin&&!spin.classList.contains("hidden"))return true;
+  if(typeof tryingServer!=="undefined"&&tryingServer)return true;
+  var v=document.getElementById("vid");
+  if(v&&v.paused&&typeof isNativeLane==="function"&&isNativeLane())return true;
+ }catch(e){}
+ return false;
+}
+function apply(visible){
+ barsHidden=!visible;
+ ["topbar","botblock","centerCtl"].forEach(function(id){
+  var el=document.getElementById(id);if(el)el.classList.toggle("hide",!visible);});
+ var cue=document.getElementById("cueWrap");if(cue)cue.classList.toggle("bars",visible);
+ if(visible){var ov=document.getElementById("pausedOv");
+  if(ov){ov.classList.add("hidden");ov.classList.remove("show");}}
+ else if(typeof syncPausedOv==="function")syncPausedOv();
+}
+function arm(delay){
+ clearTimeout(timer);timer=null;
+ if(pinned()){state="pinned";pageWasOpen=pageOpen();apply(true);
+  timer=setTimeout(function(){arm(pageWasOpen&&!pageOpen()?2000:3500);},500);return;}
+ state="shown";apply(true);
+ timer=setTimeout(function(){
+  timer=null;
+  if(pinned()){arm(3500);return;}
+  state="hidden";apply(false);
+ },delay||3500);
+}
+function show(){apply(true);arm(pageWasOpen&&!pageOpen()?2000:3500);}
+window.__novaControlsState=function(){return state;};
+setBars=function(visible,force){
+ clearTimeout(barTimer);barTimer=null;
+ clearTimeout(hideTimer2);hideTimer2=null;
+ if(visible||pinned()){show();return;}
+ clearTimeout(timer);timer=null;state="hidden";apply(false);
+};
+pokeBars=function(){show();};
+var v=document.getElementById("vid");
+if(v){["playing","play","pause","waiting","seeking","seeked"].forEach(function(ev){
+ v.addEventListener(ev,function(){show();});});}
+new MutationObserver(function(){
+ var po=pageOpen();
+ if(po){pageWasOpen=true;if(state!=="pinned")show();}
+ else if(pageWasOpen){pageWasOpen=false;apply(true);arm(2000);}
+ else if(pinned()&&state!=="pinned")show();
+ else if(!pinned()&&state==="pinned")arm(3500);
+}).observe(document.body,{attributes:true,attributeFilter:["class"],subtree:true});
+show();
+}catch(err){try{console.error("controls v227",err);}catch(e){}}})();
 </script>
 </body>
 </html>
