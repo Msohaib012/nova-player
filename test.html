@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.228</title>
+<title>Nova Player — v6.230</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.228"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.230"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -2126,7 +2126,7 @@ function sortProbeStreams(list){
     var uu = String(u || "");
     try { uu = decodeURIComponent(uu); } catch (e) {}
     if (/cdn=pl\b/i.test(uu)) return 0;
-    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
+    if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 1;
     if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
     return 3;
   };
@@ -2138,7 +2138,7 @@ function sortProbeStreams(list){
     if (uu.indexOf("blob:") === 0) return 0;
     try { uu = decodeURIComponent(uu); } catch (e) {}
     if (/\/v\/main\//i.test(uu)) return 1;
-    if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
+    if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 2;
     if (/\/v\/4k\//i.test(uu)) return 3;
     return 4;
   };
@@ -3097,7 +3097,11 @@ function vidRelayUrl(u){
    playback hua (1080p, 22 audio, time aage badha). Is liye BigBang
    ke liye Netlify proxy sab se pehle, relay uske baad, direct aakhir me. */
 function vidNetlifyProxyUrl(u){
-  return "https://bigbang-netlify-test.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
+  /* v6.230: purana Netlify bigbang-netlify-test 503 usage_exceeded par band
+     hai — naya account/site nova-bbproxy (host-aware Referer + playlist
+     rewrite, proven 200 masters/segments/BigBang). Saari bbRank references
+     bhi isi host par hain taake ranking sahi rahe. */
+  return "https://nova-bbproxy.netlify.app/.netlify/functions/bbproxy?url=" + encodeURIComponent(u);
 }
 /* v6.175: Polaris ke liye Vercel edge proxy — upstream ko
    Referer: https://embed.vidrift.net/ bhejta hai (Polaris host ki asal
@@ -3266,10 +3270,74 @@ function boltResolveTargetUrl(){
   if (MEDIA_TYPE === "tv") u += "&season=" + MEDIA_SEASON + "&episode=" + MEDIA_EPISODE;
   return u;
 }
+/* v6.230 (2027-01-02, uska hukum: "bolt BigBang again band"): vidbolt.pro
+   /api/resolve ab har egress se Cloudflare 403 hai (Netlify/Vercel/Worker/
+   Jina sab proven fail) aur VidLy /api/sources bhi proxies se 403 — lekin
+   Bolt ka asal backend VidLy Edge (orbit) wala hi hai: same rousav host,
+   same token p/NQ13J1uS6iGQ3aHpw_OnKh (20 titles par SAME proven), MM =
+   tmdb%100 padded. Sirf NN shard (/d/NN/) title ke hisab se badalta hai —
+   movie 01..20, TV 01..30 (TV par 19/22 samples proven, /tv/MM/{tmdb}/
+   sSS/eEE/ padded, unpadded 404). Hal: NN brute 4-4 batches me naye bbproxy
+   se (20 parallel browser me fail proven tha) — sirf sahi NN 200 + #EXTM3U,
+   baqi 404. TAP PROVEN (2027-01-02): Swapped Bolt playing rs4 audio32 subs8,
+   GOT S1E1 TV Bolt playing rs4, BigBang bhi naye proxy par playing. */
+async function boltEdgeFetchText(url, ms){
+  var c = new AbortController();
+  var t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 12000);
+  try {
+    var r = await fetch(url, { signal: c.signal, credentials: "omit", cache: "no-store" });
+    if (!r.ok) return null;
+    return await r.text();
+  } catch (e) { return null; }
+  finally { clearTimeout(t); }
+}
+async function probeBoltEdgeBrute(){
+  var tmdb = String(MEDIA_TMDB || "");
+  if (!/^\d+$/.test(tmdb)) return null;
+  var mm = ("0" + (parseInt(tmdb, 10) % 100)).slice(-2);
+  var isTv = MEDIA_TYPE === "tv";
+  var ss = ("0" + (parseInt(MEDIA_SEASON, 10) || 1)).slice(-2);
+  var ee = ("0" + (parseInt(MEDIA_EPISODE, 10) || 1)).slice(-2);
+  var maxN = isTv ? 30 : 20;
+  function cand(nn, kind){
+    var mid = isTv ? ("/tv/" + mm + "/" + tmdb + "/s" + ss + "/e" + ee) : ("/movies/" + mm + "/" + tmdb);
+    return "https://api.rousav.tech/p/NQ13J1uS6iGQ3aHpw_OnKh/d/" + nn + mid + "/v/" + kind + "/master.m3u8";
+  }
+  function tryOne(nn){
+    var u = cand(nn, "main");
+    return boltEdgeFetchText(vidNetlifyProxyUrl(u), 12000).then(function(t){
+      if (t && t.indexOf("#EXTM3U") === 0) return { nn: nn, url: u };
+      return null;
+    }).catch(function(){ return null; });
+  }
+  var found = null;
+  for (var b = 0; b < maxN && !found; b += 4) {
+    var jobs = [];
+    for (var i = b + 1; i <= Math.min(b + 4, maxN); i++) jobs.push(tryOne(("0" + i).slice(-2)));
+    try { found = await Promise.any(jobs); } catch (e) { found = null; }
+  }
+  if (!found) return null;
+  var list = [{ url: vidNetlifyProxyUrl(found.url), name: "[Multi-Audio]", quality: "1080p", format: "hls", subtitles: [] }];
+  try {
+    var u4 = cand(found.nn, "4k");
+    var t4 = await boltEdgeFetchText(vidNetlifyProxyUrl(u4), 10000);
+    if (t4 && t4.indexOf("#EXTM3U") === 0) list.push({ url: vidNetlifyProxyUrl(u4), name: "[Multi-Audio]", quality: "4K", format: "hls", subtitles: [] });
+  } catch (e) {}
+  return list;
+}
 async function probeBoltNetlify(){
   var dead = { ok: false, streams: [], unreachable: false };
   var unreach = { ok: false, streams: [], unreachable: true };
   try {
+    /* v6.230: pehle Edge brute rasta (proven). Fail ho to purana resolve
+       rasta backup — wo Cloudflare de to lane unreachable (retry hoga). */
+    var edgeList = null;
+    try { edgeList = await probeBoltEdgeBrute(); } catch (e) { edgeList = null; }
+    if (edgeList && edgeList.length) {
+      var ev = await verifyStreamList(edgeList, 12000);
+      if (ev.verified) return { ok: true, streams: edgeList, raw: { edge: true } };
+      if (!ev.anyUnanswered) return dead;
+    }
     var ru = vidNetlifyProxyUrl(boltResolveTargetUrl());
     var res = await fetchJsonAbort(ru, 12000);
     if (!res.answered || !res.data) return unreach;
@@ -3331,7 +3399,7 @@ async function probeBoltNetlify(){
       if (uu.indexOf("blob:") === 0) return 0;
       try { uu = decodeURIComponent(uu); } catch (e) {}
       if (/\/v\/main\//i.test(uu)) return 1;
-      if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 2;
+      if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 2;
       if (/\/v\/4k\//i.test(uu)) return 3;
       return 4;
     }
@@ -3466,7 +3534,7 @@ async function probeVidrift(provider){
       var bbRank = function(x){
         var uu = String((x && x.url) || "");
         if (/cdn=pl\b/i.test(decodeURIComponent(uu))) return 0;
-        if (uu.indexOf("bigbang-netlify-test.netlify.app") >= 0) return 1;
+        if (uu.indexOf("nova-bbproxy.netlify.app") >= 0) return 1;
         if (uu.indexOf("embed.vidrift.net") >= 0) return 2;
         return 3;
       };
