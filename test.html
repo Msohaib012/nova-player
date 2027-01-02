@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.212</title>
+<title>Nova Player — v6.213</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.212"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.213"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -4348,6 +4348,10 @@ function closeAllSheets(){ closePops(); closeDrawers(); }
    connections. Re-render in place (view, open section and scroll kept) whenever
    new track/metadata state lands while the drawer is open. */
 function refreshSettingsIfOpen(){
+  /* v6.213: open Bolt sheets (Quality/Server, Audio/Subtitles) refresh
+     in place too — server switch par quality/audio/subtitles instant
+     update, page close/reopen nahi karna parta. */
+  try { if (window.__novaRefreshOpenSheets) window.__novaRefreshOpenSheets(); } catch (e) {}
   if (openPopId === "setPop") { renderSettings(); return; }
   if (openDrawerId !== "settings") return;
   var sc = $("setBody").scrollTop;
@@ -4916,7 +4920,9 @@ var LANE_DEAD = {};
    lane. It bumps CROSS_GEN so a probe that started before the cross
    can never write over it (see probeLane). probeLane's own cross
    write does not use this helper: it is the probe answer itself. */
-function crossLane(id){ LANE_DEAD[id] = true; CROSS_GEN[id] = (CROSS_GEN[id] || 0) + 1; }
+function crossLane(id){ LANE_DEAD[id] = true; CROSS_GEN[id] = (CROSS_GEN[id] || 0) + 1;
+  /* v6.213: fail = spinner hat jaye, naam dim (LANE_DEAD se) */
+  try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} }
 /* v6.110: resumePos = position (seconds) of a stream that actually played,
    saved before a server switch so a failure fallback resumes there
    instead of restarting at 0; consumed by the next native start, reset
@@ -6074,6 +6080,7 @@ function playPickedStream(st, pos, autoplay){
   setFrameUrl("about:blank");
   if (hls) { try { hls.destroy(); } catch(e){} hls = null; }
   applySubsFor(st);
+  refreshSettingsIfOpen(); /* v6.213: naye stream ke subtitles foran */
   var decUrl = st.url; try { decUrl = decodeURIComponent(st.url); } catch(e){}
   /* v6.35: hls.js loads deferred (the page no longer waits for its 624KB
      before it can paint) — the engine may still be downloading when the
@@ -6127,6 +6134,9 @@ function playPickedStream(st, pos, autoplay){
       refreshSettingsIfOpen();
     });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function(){ applyDefaultAudioPref(); refreshSettingsIfOpen(); });
+    hls.on(Hls.Events.LEVELS_UPDATED, function(){ refreshSettingsIfOpen(); });
+    hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, function(){ refreshSettingsIfOpen(); });
+    hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, function(){ refreshSettingsIfOpen(); });
     hls.on(Hls.Events.LEVEL_SWITCHED, function(ev, data){
       try {
         if (hls.autoLevelEnabled) qualityLabel = "Auto";
@@ -6218,6 +6228,9 @@ function preloadNative(srvId, streams){
       refreshSettingsIfOpen();
     });
     ph.on(Hls.Events.AUDIO_TRACKS_UPDATED, function(){ applyDefaultAudioPref(ph); refreshSettingsIfOpen(); });
+    ph.on(Hls.Events.LEVELS_UPDATED, function(){ refreshSettingsIfOpen(); });
+    ph.on(Hls.Events.AUDIO_TRACK_SWITCHED, function(){ refreshSettingsIfOpen(); });
+    ph.on(Hls.Events.SUBTITLE_TRACK_SWITCH, function(){ refreshSettingsIfOpen(); });
     ph.on(Hls.Events.LEVEL_SWITCHED, function(ev, data){
       try {
         if (ph.autoLevelEnabled) qualityLabel = "Auto";
@@ -6313,7 +6326,7 @@ function failStream(why){
     }
     /* AniFlow manual pick stays selected (2026-12-21): no silent
        switch to Prime; toast + panel so user can re-tap AniFlow. */
-    if (curServer === "aniflow" && !chainActive) { showSpin(false); toast("AniFlow stream ruk gaya — dobara AniFlow tap karo", 5000); try { renderSrvPanel(); } catch(e){} return; }
+    if (curServer === "aniflow" && !chainActive) { try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} showSpin(false); toast("AniFlow stream ruk gaya — dobara AniFlow tap karo", 5000); try { renderSrvPanel(); } catch(e){} return; }
     crossLane(curServer); /* v6.71: every stream tried (or none existed) — proven dead, cross it */
     failoverFrom(curServer, why);
   } catch (e) { try { crossLane(curServer); } catch (e2) {} failoverFrom(curServer, why); }
@@ -6338,6 +6351,7 @@ function playNative(streams){
      single-label lane gets a PMT probe of its first segment. */
   computeLangInfo(curServer, curStreams, curStreamIdx);
   maybeProbePmt(curServer);
+  refreshSettingsIfOpen(); /* v6.213: naye server ki audio/quality list foran */
   playPickedStream(pick, resumePos, true); /* v6.111: resumePos is NOT consumed here — the seek is async (MANIFEST_PARSED/loadedmetadata/first 'playing'); clearing it now loses the position if this stream dies before playing. applyResumeSeek clears it only when playback is confirmed at the target; episode/launcher/embed resets clear it. */
   applyLaneChrome();
 }
@@ -6489,7 +6503,9 @@ function playEmbed(srv){
 }
 frame.addEventListener("load", function(){
   var src = frame._curUrl || frame.getAttribute("src") || "";
-  if (src && src !== "about:blank" && $("launcher").classList.contains("hidden")) showSpin(false);
+  if (src && src !== "about:blank" && $("launcher").classList.contains("hidden")) { showSpin(false);
+    /* v6.213: embed load = spinner hat kar tick */
+    try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} refreshSettingsIfOpen(); }
   fitNxshaScale(); /* v6.123: re-fit after the embed loads (viewport settled) */
 });
 /* ---- embed watchdog: cross-origin iframes cannot report failure ---- */
@@ -6571,6 +6587,7 @@ function failoverFrom(failedId, why){
   var next = nextFailoverCandidate(failedId);
   if (!next) {
     failoverToast = false; /* nothing plays — no actual-server toast may fire later */
+    try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {}
     toast((why ? why + " — " : "") + "No server responded. Please choose a server.");
     renderSrvPanel(); $("launcher").classList.remove("hidden"); openPop("srvPanel");
     return;
@@ -6716,6 +6733,9 @@ function openPlayer(srvId, manual){
   } else {
     playEmbed(srvId);
   }
+  /* v6.213: tick ki jagah spinner jab tak ye server try ho raha hai */
+  try { if (window.__novaSetTrying) window.__novaSetTrying(srvId); } catch (e) {}
+  refreshSettingsIfOpen(); /* v6.213: selected server tick foran move */
   pokeBars();
 }
 function backToLauncher(){
@@ -6955,7 +6975,7 @@ function armChainGuard(){
   }, 35000);
 }
 video.addEventListener("timeupdate", function(){ try { stuckLastTime = video.currentTime; } catch (e) {} });
-video.addEventListener("playing", function(){ showSpin(false); clearTimeout(playWatchdog); playWatchdog = null; chainActive = false; if (splashHold) { if (document.hidden) { /* v6.67: do not hide unseen — the visibility handler shows it on return */ } else maybeClearSplash(); /* v6.77: dismiss on playback, but not before the minimum beat and never with sound behind the splash — the old at-once dismiss (v6.75) made the launcher flash by unseen on fast nets */ } var firstPlay = !playedOnce; /* v6.111: only the attempt's FIRST 'playing' may rescue a dropped resume seek — later play/resume events must never yank the playhead after a deliberate user seek */ if (firstPlay) { try { applyResumeSeek(); } catch (e) {} } stuckLastTime = video.currentTime || 0; playedOnce = true; armStuckWatch(); delete LANE_DEAD[curServer]; /* v6.71: it plays — the cross lifts */ if (failoverToast) { failoverToast = false; try { setSrcLine(serverName(curServer), serverIndex(curServer)); } catch (e) {} toast("Playing on " + serverName(curServer), 5000); } /* v6.110: name the ACTUAL playing server — the failover toasts only ever named candidates being tried. v6.111: 5s so it survives the chain, and failStream re-arms the flag on every failure, so a dying stream's brief 'playing' can never spend it; setSrcLine above writes the LAUNCHER line (#lauSrcName, hidden while playing) — the visible top-left ARENAFLIX is the static .wmLock brand lockup and is intentionally unchanged; the toast + panel tick are the visible actual-server signals */ if ($("srvPanel") && $("srvPanel").classList.contains("open")) renderSrvPanel(); });
+video.addEventListener("playing", function(){ showSpin(false); clearTimeout(playWatchdog); playWatchdog = null; chainActive = false; if (splashHold) { if (document.hidden) { /* v6.67: do not hide unseen — the visibility handler shows it on return */ } else maybeClearSplash(); /* v6.77: dismiss on playback, but not before the minimum beat and never with sound behind the splash — the old at-once dismiss (v6.75) made the launcher flash by unseen on fast nets */ } var firstPlay = !playedOnce; /* v6.111: only the attempt's FIRST 'playing' may rescue a dropped resume seek — later play/resume events must never yank the playhead after a deliberate user seek */ if (firstPlay) { try { applyResumeSeek(); } catch (e) {} } stuckLastTime = video.currentTime || 0; playedOnce = true; armStuckWatch(); delete LANE_DEAD[curServer]; /* v6.71: it plays — the cross lifts */ if (failoverToast) { failoverToast = false; try { setSrcLine(serverName(curServer), serverIndex(curServer)); } catch (e) {} toast("Playing on " + serverName(curServer), 5000); } /* v6.110: name the ACTUAL playing server — the failover toasts only ever named candidates being tried. v6.111: 5s so it survives the chain, and failStream re-arms the flag on every failure, so a dying stream's brief 'playing' can never spend it; setSrcLine above writes the LAUNCHER line (#lauSrcName, hidden while playing) — the visible top-left ARENAFLIX is the static .wmLock brand lockup and is intentionally unchanged; the toast + panel tick are the visible actual-server signals */ if ($("srvPanel") && $("srvPanel").classList.contains("open")) renderSrvPanel(); try { if (window.__novaSetTrying) window.__novaSetTrying(null); } catch (e) {} refreshSettingsIfOpen(); });
   video.addEventListener("canplay", function(){ if (video.readyState >= 3) showSpin(false); });
 video.addEventListener("waiting", function(){ if (isNativeLane()) showSpin(true); });
 video.addEventListener("progress", function(){ lastProgressAt = Date.now(); }); /* v6.80: bytes-arriving signal for the stuck/chain-guard gates */
@@ -8181,6 +8201,9 @@ function serverOrder(){try{var o=JSON.parse(localStorage.getItem("novaUiServerOr
 function qSub(lb){var m={"2160p":"Ultra HD","4K":"Ultra HD","1600p":"QHD+","1440p":"QHD","1080p":"Full HD","800p":"HD","720p":"HD","540p":"SD","480p":"SD","360p":"SD","240p":"SD","144p":"SD"};return m[lb]||"";}
 function qName(lb){return lb==="2160p"?"4K":lb;}
 function qRow(sel,attr,val,lb){var sub=qSub(lb);return '<button class="uiRow uiQRow'+(sel?" sel":"")+'" '+attr+'="'+val+'"><span class="ck">'+(sel?CK:"")+'</span><span class="nm qnm"><span class="qmain">'+esc(qName(lb))+'</span>'+(sub?'<span class="qsub">'+sub+'</span>':"")+'</span></button>';}
+var tryingServer=null;
+window.__novaSetTrying=function(id){tryingServer=id;
+ if(openSheet===sheetQual){try{window.__novaRefreshOpenSheets();}catch(e){}}};
 function renderQualSheetUI(){
  var qh="";
  try{
@@ -8197,7 +8220,8 @@ function renderQualSheetUI(){
  var USFLAG='<span class="subflag srvflag"><svg viewBox="0 0 34 24" preserveAspectRatio="none"><rect width="34" height="24" fill="#fff"/><rect width="34" height="3.4" fill="#b22234"/><rect y="6.9" width="34" height="3.4" fill="#b22234"/><rect y="13.7" width="34" height="3.4" fill="#b22234"/><rect y="20.6" width="34" height="3.4" fill="#b22234"/><rect width="16" height="13" fill="#3c3b6e"/><circle cx="4" cy="3.5" r="1" fill="#fff"/><circle cx="8" cy="3.5" r="1" fill="#fff"/><circle cx="12" cy="3.5" r="1" fill="#fff"/><circle cx="4" cy="7" r="1" fill="#fff"/><circle cx="8" cy="7" r="1" fill="#fff"/><circle cx="12" cy="7" r="1" fill="#fff"/><circle cx="4" cy="10.5" r="1" fill="#fff"/><circle cx="8" cy="10.5" r="1" fill="#fff"/><circle cx="12" cy="10.5" r="1" fill="#fff"/></svg></span>';
  function srvRows(lane){return order.filter(function(id){var s=serverById(id);return s&&s.lane===lane;}).map(function(id){var s=serverById(id);
   var unavail=false;try{unavail=!!(typeof LANE_DEAD!=="undefined"&&LANE_DEAD[id])||!!(typeof PROBE!=="undefined"&&PROBE[id]&&!PROBE[id].ok&&!PROBE[id].unreachable);}catch(e){}
-  return '<div class="uiRow'+(id===curServer&&!unavail?" sel":"")+(unavail?" unavail":"")+'"'+(lane==="native"?' draggable="true"':"")+' data-uisrv="'+esc(id)+'"><span class="ck">'+(id===curServer&&!unavail?CK:"")+'</span>'+USFLAG+
+  var trying=(id===tryingServer&&!unavail);
+  return '<div class="uiRow'+(id===curServer&&!unavail?" sel":"")+(unavail?" unavail":"")+(trying?" trying":"")+'"'+(lane==="native"?' draggable="true"':"")+' data-uisrv="'+esc(id)+'"><span class="ck">'+(trying?'<span class="uiSpin" aria-label="Trying server"></span>':(id===curServer&&!unavail?CK:""))+'</span>'+USFLAG+
   '<span class="nm">'+esc(s.name)+'</span>'+(lane==="native"?'<span class="grip" aria-label="Drag to reorder">'+GRIP+'</span>':"")+'</div>';}).join("");}
  sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiQCol"><h4>QUALITY</h4><div class="uiList uiQList">'+qh+
   '</div></div><div class="uiCol uiSrvCol"><h4>SERVER</h4><div class="uiList uiSrvList" data-lane="native">'+srvRows("native")+
@@ -8214,7 +8238,10 @@ function renderQualSheetUI(){
    row.addEventListener("dragover",function(e){e.preventDefault();if(!dragEl||dragEl===row||dragEl.parentNode!==list)return;
     var r=row.getBoundingClientRect();var tgt=(e.clientY-r.top)>r.height/2?row.nextSibling:row;var eh=list.querySelector(".uiEmbedHead");if(eh&&tgt===eh.nextSibling)tgt=eh;list.insertBefore(dragEl,tgt);});
    row.addEventListener("click",function(e){if(e.target.closest(".grip"))return;
-    hideSheets();try{openPlayer(row.getAttribute("data-uisrv"),true);}catch(err){}});
+    /* v6.213: sheet open rehti hai — switch ke baad quality/audio/
+       subtitles isi page par instant update hote hain. */
+    try{openPlayer(row.getAttribute("data-uisrv"),true);}catch(err){}
+    try{renderQualSheetUI();}catch(err){}});
   });
  });
 }
@@ -8227,6 +8254,20 @@ sheetQual.addEventListener("click",function(e){
  var qm=e.target.closest("[data-uiqm]");
  if(qm){try{selectMp4Quality(qm.getAttribute("data-uiqm"));}catch(err){}renderQualSheetUI();}
 });
+
+/* v6.213: jo sheet khuli hai use wahin refresh karo (scroll bacha kar),
+   taake server switch / manifest / audio / subtitle update page band
+   kiye baghair foran dikhe. */
+window.__novaRefreshOpenSheets=function(){
+ if(!openSheet)return;
+ var lists=openSheet.querySelectorAll(".uiList"),tops=[];
+ lists.forEach(function(l){tops.push(l.scrollTop);});
+ if(openSheet===sheetQual)renderQualSheetUI();
+ else if(openSheet===sheetAudio)renderAudioSheetUI();
+ else return;
+ var nl=openSheet.querySelectorAll(".uiList");
+ nl.forEach(function(l,i){if(tops[i])l.scrollTop=tops[i];});
+};
 
 /* --- top buttons: quality / CC / next (icon-only mobile) + cast bottom --- */
 var topbar=$id("topbar");
@@ -8688,6 +8729,14 @@ setInterval(paint,1200);paint();
 }catch(err){}})();
 </script>
 
+<style>
+/* v6.213 trying server: tick ki jagah loading spinner */
+#uiQualSheet .uiSpin{display:inline-block;width:14px;height:14px;border-radius:50%;
+ border:2px solid rgba(255,255,255,.25);border-top-color:#fff;vertical-align:-2px;
+ animation:uiSpinRot .7s linear infinite}
+@keyframes uiSpinRot{to{transform:rotate(360deg)}}
+#uiQualSheet .uiRow.trying .nm{color:#fff;font-weight:600}
+</style>
 <!-- v6.212 cast fix + back buttons on settings inner pages -->
 <style>
 .uiBackRow{display:flex;align-items:center;gap:6px;color:#fff;font-size:15px;font-weight:600;padding:2px 2px 12px;background:transparent;border:0;cursor:pointer}
