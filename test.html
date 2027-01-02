@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.208</title>
+<title>Nova Player — v6.209</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.208"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.209"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8164,15 +8164,12 @@ function renderAudioSheetUI(){
  h+='</div></div><div class="uiCol"><h4>SUBTITLES</h4><div class="uiList" id="uiSubList">';
  h+='<button class="uiRow'+(selectedSubIdx<0?" sel":"")+'" data-uisub="-1"><span class="ck">'+(selectedSubIdx<0?CK:"")+'</span><span class="nm">Off</span></button>';
  h+=sb.map(function(t,i){return '<button class="uiRow'+(i===selectedSubIdx?" sel":"")+'" data-uisub="'+i+'"><span class="ck">'+(i===selectedSubIdx?CK:"")+'</span><span class="nm">'+esc(t.label||("Subtitle "+(i+1)))+'</span></button>';}).join("");
- h+='</div></div></div><div class="uiFoot"><button data-uifoot="settings">Settings</button><button data-uifoot="subs">Subtitles</button></div>';
+ h+='</div></div></div>'; /* v6.209: Audio/Subtitles footer buttons removed, lists fill sheet */
  sheetAudio.innerHTML=h;
 }
 sheetAudio.addEventListener("click",function(e){
  var a=e.target.closest("[data-uiau]");if(a){try{selectAudio(parseInt(a.getAttribute("data-uiau"),10));}catch(err){}renderAudioSheetUI();return;}
  var s=e.target.closest("[data-uisub]");if(s){try{selectSub(parseInt(s.getAttribute("data-uisub"),10));}catch(err){}renderAudioSheetUI();return;}
- var f=e.target.closest("[data-uifoot]");if(f){hideSheets();
-   if(f.getAttribute("data-uifoot")==="settings"){var b=$id("btnSet");if(b)b.click();}
-   else{openSheet=null;renderAudioSheetUI();showSheet(sheetAudio);var l=$id("uiSubList");if(l)l.scrollTop=0;}}
 });
 
 /* server order (saved per user; display order only, probe logic untouched) */
