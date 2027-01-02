@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.211</title>
+<title>Nova Player — v6.212</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.211"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.212"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8655,7 +8655,7 @@ document.addEventListener("click",cardTap,true);
 }catch(err){try{console.error("card single",err);}catch(e){}}})();
 </script>
 
-<!-- v6.211 unavailable server: dim name/flag, no cross -->
+<!-- v6.212 unavailable server: dim name/flag, no cross -->
 <style>
 #uiQualSheet .uiRow.unavail{color:#6b7280}
 #uiQualSheet .uiRow.unavail .nm{color:#6b7280;font-weight:400}
@@ -8686,6 +8686,125 @@ var qs=document.getElementById("uiQualSheet");
 if(qs)new MutationObserver(paint).observe(qs,{childList:true,subtree:true});
 setInterval(paint,1200);paint();
 }catch(err){}})();
+</script>
+
+<!-- v6.212 cast fix + back buttons on settings inner pages -->
+<style>
+.uiBackRow{display:flex;align-items:center;gap:6px;color:#fff;font-size:15px;font-weight:600;padding:2px 2px 12px;background:transparent;border:0;cursor:pointer}
+.uiBackRow svg{width:20px;height:20px}
+#settings .uiBackRow{padding:2px 2px 10px}
+#btnCast{position:relative;z-index:5;pointer-events:auto!important;touch-action:manipulation}
+#btnCast.casting{color:#e50914}
+#btnCast.casting svg{stroke:#e50914}
+</style>
+<script>
+(function(){try{
+var BACK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back';
+function openSettingsMain(){
+ document.querySelectorAll(".uiSheet").forEach(function(sh){sh.classList.remove("open","uiSingle");
+  sh.querySelectorAll(".uiCol").forEach(function(c){c.style.display="";});});
+ var ss=document.getElementById("uiSubStyle");if(ss)ss.classList.remove("open");
+ try{setView="main";renderSettings();openDrawer("settings");}catch(e){
+  var st=document.getElementById("settings");if(st)st.classList.add("open");}
+}
+/* back row inside single sheets (Quality/Server/Audio/Subtitles from Settings) */
+function paintSheetBack(){
+ document.querySelectorAll(".uiSheet.uiSingle").forEach(function(sh){
+  if(sh.querySelector(".uiBackRow"))return;
+  var b=document.createElement("button");b.className="uiBackRow";b.innerHTML=BACK;
+  b.setAttribute("aria-label","Back to settings");
+  b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();openSettingsMain();});
+  var grab=sh.querySelector(".grab");
+  if(grab&&grab.nextSibling)sh.insertBefore(b,grab.nextSibling);else sh.insertBefore(b,sh.firstChild);
+ });
+ /* settings inner views: visible back row at top of body */
+ var body=document.getElementById("setBody");
+ if(body&&typeof setView!=="undefined"&&setView!=="main"&&!body.querySelector(".uiBackRow")){
+  var b2=document.createElement("button");b2.className="uiBackRow";b2.innerHTML=BACK;
+  b2.setAttribute("aria-label","Back to settings");
+  b2.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();
+   if(typeof setView==="string"&&setView.indexOf("pb-")===0){setView="playback";renderSettings();}
+   else openSettingsMain();});
+  body.insertBefore(b2,body.firstChild);
+ }
+ var pop=document.getElementById("setPopBody");
+ if(pop&&pop.offsetParent!==null&&!pop.querySelector(".uiBackRow")){
+  var b3=document.createElement("button");b3.className="uiBackRow";b3.innerHTML=BACK;
+  b3.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();openSettingsMain();});
+  pop.insertBefore(b3,pop.firstChild);
+ }
+ var box=document.querySelector("#uiSubStyle .box");
+ if(box&&!box.querySelector(".uiBackRow")){
+  var b4=document.createElement("button");b4.className="uiBackRow";b4.innerHTML=BACK;
+  b4.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();openSettingsMain();});
+  box.insertBefore(b4,box.firstChild);
+ }
+}
+new MutationObserver(paintSheetBack).observe(document.body,{childList:true,subtree:true});
+setInterval(paintSheetBack,800);paintSheetBack();
+
+/* ---- Chromecast / AirPlay / Remote Playback ---- */
+var castBusy=false;
+function say(m){try{toast(m,3600);}catch(e){}}
+function castTap(e){
+ if(e){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}
+ if(castBusy)return;castBusy=true;setTimeout(function(){castBusy=false;},1200);
+ var v=document.getElementById("vid");
+ var btn=document.getElementById("btnCast");
+ if(!v){say("Cast: video abhi ready nahi");return;}
+ try{v.disableRemotePlayback=false;}catch(err){}
+ /* Safari / iOS AirPlay */
+ if(typeof v.webkitShowPlaybackTargetPicker==="function"&&window.WebKitPlaybackTargetAvailabilityEvent){
+  say("AirPlay device chuno");try{v.webkitShowPlaybackTargetPicker();}catch(err){say("AirPlay is device par available nahi");}
+  return;
+ }
+ /* Chrome Android/desktop: Remote Playback (Chromecast) */
+ if(v.remote&&typeof v.remote.prompt==="function"){
+  say("Cast device dhoondh raha hun...");
+  var p;
+  try{p=v.remote.prompt();}catch(err){say("Cast is browser me available nahi. Chrome me kholo aur TV same Wi-Fi par rakho.");return;}
+  if(p&&p.then)p.then(function(){
+    if(btn)btn.classList.add("casting");say("Cast connect ho gaya");
+   }).catch(function(err){
+    var n=err&&err.name?err.name:"";
+    if(n==="NotFoundError")say("Koi Cast device nahi mila. TV/Chromecast on karo aur same Wi-Fi par rakho.");
+    else if(n==="NotSupportedError"||n==="InvalidStateError")say("Cast is stream/browser par supported nahi. Chrome me try karo.");
+    else if(n!=="AbortError")say("Cast connect nahi hua. TV same Wi-Fi par check karo.");
+   });
+  return;
+ }
+ /* Presentation API fallback */
+ if(window.PresentationRequest){
+  try{
+   var req=new PresentationRequest([location.href]);
+   say("Cast device dhoondh raha hun...");
+   req.start().then(function(){if(btn)btn.classList.add("casting");say("Cast connect ho gaya");})
+    .catch(function(){say("Koi Cast device nahi mila. TV/Chromecast on karo aur same Wi-Fi par rakho.");});
+   return;
+  }catch(err){}
+ }
+ say("Cast is browser me available nahi. Chrome me kholo aur TV same Wi-Fi par rakho.");
+}
+function bindCast(){
+ var btn=document.getElementById("btnCast");if(!btn||btn.__castFix)return;btn.__castFix=true;
+ btn.addEventListener("click",castTap,true);
+ var v=document.getElementById("vid");
+ if(v&&v.remote){
+  try{v.disableRemotePlayback=false;}catch(e){}
+  if(v.remote.addEventListener){
+   v.remote.addEventListener("connect",function(){btn.classList.add("casting");say("Cast connect ho gaya");});
+   v.remote.addEventListener("disconnect",function(){btn.classList.remove("casting");say("Cast disconnect ho gaya");});
+  }
+  if(v.remote.watchAvailability){
+   v.remote.watchAvailability(function(avail){
+    btn.style.opacity=avail?"1":".85";btn.title=avail?"Cast":"Cast (device check karne ke liye tap karo)";
+   }).catch(function(){});
+  }
+ }
+}
+new MutationObserver(bindCast).observe(document.body,{childList:true,subtree:true});
+bindCast();setInterval(bindCast,1500);
+}catch(err){try{console.error("cast/back",err);}catch(e){}}})();
 </script>
 </body>
 </html>
