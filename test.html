@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.214</title>
+<title>Nova Player — v6.215</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.213"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.215"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8766,54 +8766,42 @@ setInterval(paint,1200);paint();
 </style>
 <!-- v6.212 cast fix + back buttons on settings inner pages -->
 <style>
-.uiBackRow{display:flex;align-items:center;gap:6px;color:#fff;font-size:15px;font-weight:600;padding:2px 2px 12px;background:transparent;border:0;cursor:pointer}
+.uiBackRow{display:inline-flex;align-items:center;vertical-align:-4px;color:#fff;padding:0 6px 0 0;margin:0;background:transparent;border:0;cursor:pointer}
 .uiBackRow svg{width:20px;height:20px}
-#settings .uiBackRow{padding:2px 2px 10px}
+#setBack{display:none!important}
 #btnCast{position:relative;z-index:5;pointer-events:auto!important;touch-action:manipulation}
 #btnCast.casting{color:#e50914}
 #btnCast.casting svg{stroke:#e50914}
 </style>
 <script>
 (function(){try{
-var BACK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back';
-function openSettingsMain(){
- document.querySelectorAll(".uiSheet").forEach(function(sh){sh.classList.remove("open","uiSingle");
-  sh.querySelectorAll(".uiCol").forEach(function(c){c.style.display="";});});
- var ss=document.getElementById("uiSubStyle");if(ss)ss.classList.remove("open");
- try{setView="main";renderSettings();openDrawer("settings");}catch(e){
-  var st=document.getElementById("settings");if(st)st.classList.add("open");}
-}
-/* back row inside single sheets (Quality/Server/Audio/Subtitles from Settings) */
+var BACK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+function mkBack(fn){var b=document.createElement("button");b.className="uiBackRow";b.innerHTML=BACK;
+ b.setAttribute("aria-label","Back to settings");
+ b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();fn();});return b;}
 function paintSheetBack(){
  document.querySelectorAll(".uiSheet.uiSingle").forEach(function(sh){
-  if(sh.querySelector(".uiBackRow"))return;
-  var b=document.createElement("button");b.className="uiBackRow";b.innerHTML=BACK;
-  b.setAttribute("aria-label","Back to settings");
-  b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();openSettingsMain();});
-  var grab=sh.querySelector(".grab");
-  if(grab&&grab.nextSibling)sh.insertBefore(b,grab.nextSibling);else sh.insertBefore(b,sh.firstChild);
+  var h=sh.querySelector(".uiCol:not([style*='none']) h4")||sh.querySelector("h4");
+  if(!h||h.querySelector(".uiBackRow"))return;
+  h.insertBefore(mkBack(openSettingsMain),h.firstChild);
  });
- /* settings inner views: visible back row at top of body */
- var body=document.getElementById("setBody");
- if(body&&typeof setView!=="undefined"&&setView!=="main"&&!body.querySelector(".uiBackRow")){
-  var b2=document.createElement("button");b2.className="uiBackRow";b2.innerHTML=BACK;
-  b2.setAttribute("aria-label","Back to settings");
-  b2.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();
+ var title=document.getElementById("setTitle");
+ if(title&&typeof setView!=="undefined"){
+  var ex=title.parentNode.querySelector(".uiBackRow");
+  if(setView==="main"){if(ex)ex.remove();}
+  else if(!ex){title.parentNode.insertBefore(mkBack(function(){
    if(typeof setView==="string"&&setView.indexOf("pb-")===0){setView="playback";renderSettings();}
-   else openSettingsMain();});
-  body.insertBefore(b2,body.firstChild);
+   else openSettingsMain();}),title);}
  }
- var pop=document.getElementById("setPopBody");
- if(pop&&pop.offsetParent!==null&&!pop.querySelector(".uiBackRow")){
-  var b3=document.createElement("button");b3.className="uiBackRow";b3.innerHTML=BACK;
-  b3.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();openSettingsMain();});
-  pop.insertBefore(b3,pop.firstChild);
+ var popT=document.getElementById("setPopTitle");
+ if(popT&&!popT.parentNode.querySelector(".uiBackRow")){
+  var old=document.getElementById("setPopBack");if(old)old.style.display="none";
+  popT.parentNode.insertBefore(mkBack(openSettingsMain),popT);
  }
  var box=document.querySelector("#uiSubStyle .box");
  if(box&&!box.querySelector(".uiBackRow")){
-  var b4=document.createElement("button");b4.className="uiBackRow";b4.innerHTML=BACK;
-  b4.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();openSettingsMain();});
-  box.insertBefore(b4,box.firstChild);
+  var bh=box.querySelector("h3,h4,.ttl,.title")||box.firstElementChild;
+  if(bh)bh.insertBefore(mkBack(openSettingsMain),bh.firstChild);
  }
 }
 new MutationObserver(paintSheetBack).observe(document.body,{childList:true,subtree:true});
