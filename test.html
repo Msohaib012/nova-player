@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.217</title>
+<title>Nova Player — v6.219</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.217"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.219"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -8200,7 +8200,7 @@ function showSheet(el){[sheetAudio,sheetQual].forEach(function(s){s.classList.to
 function hideSheets(){openSheet=null;[sheetAudio,sheetQual].forEach(function(s){s.classList.remove("open");});}
 
 function renderAudioSheetUI(){
- /* v6.217: khuli sheet refresh par scroll wahin rahe, top par na jaye */
+ /* v6.219: khuli sheet refresh par scroll wahin rahe, top par na jaye */
  var _tops=(openSheet===sheetAudio)?[].map.call(sheetAudio.querySelectorAll(".uiList"),function(l){return l.scrollTop;}):null;
  var au=[];try{au=audioTracks()||[];}catch(e){}
  var sb=[];try{sb=subTracks()||[];}catch(e){}
@@ -8234,7 +8234,7 @@ var tryingServer=null;
 window.__novaSetTrying=function(id){tryingServer=id;
  if(openSheet===sheetQual){try{window.__novaRefreshOpenSheets();}catch(e){}}};
 function renderQualSheetUI(){
- /* v6.217: embed server click par list top par chali jati thi — direct
+ /* v6.219: embed server click par list top par chali jati thi — direct
     renderQualSheetUI() scroll reset kar deta tha. Khuli sheet me dono
     lists (quality + server) ka scroll bacha kar restore karo. */
  var _tops=(openSheet===sheetQual)?[].map.call(sheetQual.querySelectorAll(".uiList"),function(l){return l.scrollTop;}):null;
@@ -8257,9 +8257,12 @@ function renderQualSheetUI(){
   var RETRY='<span class="uiRetry" aria-label="Retry server" title="Retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>';
   return '<div class="uiRow'+(id===curServer&&!unavail?" sel":"")+(unavail?" unavail":"")+(trying?" trying":"")+'"'+(lane==="native"?' draggable="true"':"")+' data-uisrv="'+esc(id)+'"><span class="ck">'+(trying?'<span class="uiSpin" aria-label="Trying server"></span>':(unavail?RETRY:(id===curServer?CK:"")))+'</span>'+USFLAG+
   '<span class="nm">'+esc(s.name)+'</span>'+(lane==="native"?'<span class="grip" aria-label="Drag to reorder">'+GRIP+'</span>':"")+'</div>';}).join("");}
- sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiQCol"><h4>QUALITY</h4><div class="uiList uiQList">'+qh+
+ var _emb=false;try{_emb=!!isEmbedLane();}catch(e){}
+ if(_emb){sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiSrvCol" style="flex:1"><h4>SERVERS</h4><div class="uiList uiSrvList" data-lane="native">'+srvRows("native")+
+  '<div class="uiEmbedHead">EMBED SERVERS</div>'+srvRows("embed")+'</div></div></div>';}
+ else{sheetQual.innerHTML='<div class="grab"></div><div class="uiCols"><div class="uiCol uiQCol"><h4>QUALITY</h4><div class="uiList uiQList">'+qh+
   '</div></div><div class="uiCol uiSrvCol"><h4>SERVER</h4><div class="uiList uiSrvList" data-lane="native">'+srvRows("native")+
-  '<div class="uiEmbedHead">EMBED SERVERS</div>'+srvRows("embed")+'</div></div></div>';
+  '<div class="uiEmbedHead">EMBED SERVERS</div>'+srvRows("embed")+'</div></div></div>';}
  if(_tops)sheetQual.querySelectorAll(".uiList").forEach(function(l,i){if(_tops[i])l.scrollTop=_tops[i];});
  var dragEl=null;
  sheetQual.querySelectorAll(".uiSrvList").forEach(function(list){
@@ -8320,7 +8323,11 @@ var nextBtn=topBtn("btnNextTop","Next episode",
  function(){try{stepEpisode(1);}catch(e){}});
 if(topbar&&epBtn){topbar.insertBefore(qualBtn,epBtn);topbar.insertBefore(ccBtn,epBtn);topbar.insertBefore(nextBtn,epBtn);}
 function syncTopBtns(){var tv=(typeof MEDIA_TYPE!=="undefined"&&MEDIA_TYPE==="tv");
- nextBtn.style.display=tv?"":"none";if(epBtn)epBtn.style.display=tv?"":"none";}
+ nextBtn.style.display=tv?"":"none";if(epBtn)epBtn.style.display=tv?"":"none";
+ var emb=false;try{emb=!!isEmbedLane();}catch(e){}
+ ccBtn.style.display=emb?"none":"";
+ var ql=qualBtn.querySelector(".uiLbl");if(ql)ql.textContent=emb?"Servers":"Quality & Server";
+ qualBtn.setAttribute("aria-label",emb?"Servers":"Quality & Server");}
 syncTopBtns();setInterval(syncTopBtns,1500);
 
 var ctl=$id("ctlRow"),setBtn=$id("btnSet");
@@ -8934,7 +8941,7 @@ bindCast();setInterval(bindCast,1500);
 #uiQualSheet .uiRow.unavail:active .uiRetry{color:#fff;transform:rotate(90deg)}
 #uiQualSheet .uiRetry{transition:transform .25s ease,color .15s}
 </style>
-<!-- v6.217 embed sheet: outside tap close + scroll preserve -->
+<!-- v6.219 embed sheet: outside tap close + scroll preserve -->
 <style>
 /* Embed iframe cross-origin hai: us par tap parent document tak nahi
    pohanchta, is liye bahar tap se sheet band nahi hoti thi. Jab Bolt
@@ -8959,6 +8966,18 @@ function sync(){
 sync();
 }catch(err){try{console.error("sheet backdrop",err);}catch(e){}}})();
 </script>
+<style>
+/* v6.219 embed header alag top par, embed player neeche */
+#vw.embed #topbar{background:#000;padding:6px 14px;pointer-events:auto;min-height:52px;box-sizing:border-box;gap:14px}
+#vw.embed #topbar .ttblock h1{font-size:14px;line-height:18px}
+#vw.embed #topbar .ttblock h3{font-size:10px;line-height:13px}
+#vw.embed #topbar .cbtn svg{width:24px;height:24px}
+#vw.embed #topbar .ttblock{display:block !important;min-width:0}
+#vw.embed #topbar .topdiv{display:block}
+#vw.embed #frm{top:52px;height:calc(100% - 52px)}
+#vw.embed #btnCcTop,#vw.embed #btnCloudTop{display:none !important}
+@media (orientation:landscape) and (max-height:500px){#vw.embed #topbar{min-height:44px;padding:4px 12px}#vw.embed #topbar .ttblock h1{font-size:13px;line-height:16px}#vw.embed #frm{top:44px;height:calc(100% - 44px)}}
+</style>
 </body>
 </html>
 
