@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
+<!-- v6.242 anti-cache: GitHub Pages max-age=600 deta he is liye phone Chrome purani cached file (534p label wali) pakar leta tha. localStorage me dekha hua version yaad; nayi file par cb=timestamp ke saath ek dafa khud fresh load. -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<script>!function(){try{var q=new URLSearchParams(location.search);var cur="v6.242";var k="nova-acv:"+location.pathname;var prev=null;try{prev=localStorage.getItem(k);}catch(e){}try{localStorage.setItem(k,cur);}catch(e){}if(prev&&prev!==cur){q.set("cb",String(Date.now()));try{location.replace(location.pathname+"?"+q.toString()+location.hash);}catch(e){}}}catch(e){}}();</script>
 <link rel="preconnect" href="https://thugtv-proxy.virtualsipra01.workers.dev" crossorigin>
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.241</title>
+<title>Nova Player — v6.242</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1301,7 +1306,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
     <div id="lauTips"></div>
   </div>
   <script>
-  /* v6.241: launcher session me sirf pehli dafa (per title/episode).
+  /* v6.242: launcher session me sirf pehli dafa (per title/episode).
      Reload/re-init par paint se pehle hi chhupa do; direct play phir
      bhi chalega, sirf spinner dikhega. Pehli dafa dikhte hi mark. */
   (function(){
@@ -1311,7 +1316,7 @@ video::cue, video::-webkit-media-text-track-display{display:none !important}
         (parseInt(q.get("tmdb")||(q.get("type")==="tv"?"66732":"969681"),10)) + ":" +
         (parseInt(q.get("s")||"1",10)) + ":" + (parseInt(q.get("e")||"1",10));
       window.__novaLauncherKey = key;
-      /* v6.241: sessionStorage wrapper reload/new session par khaali ho
+      /* v6.242: sessionStorage wrapper reload/new session par khaali ho
          jata tha, launcher dobara checking ke saath khul jata tha.
          localStorage me 30 minute ki yaad: ek title, ek dafa launcher.
          Auto-switch/fail/reload par sirf spinner. */
@@ -1504,7 +1509,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.241"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.242"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -3797,7 +3802,7 @@ function probeUltrashow(){
        latak kar der se chalta tha. Ab master sirf DIRECT mangwaya jata
        hai (media host CORS * hai, ~600-800ms) taake rewrite hamesha bane
        aur 480p turant chale. Direct fail ho to signed master fallback. */
-    /* v6.241/v6.257 QUALITY FIX (2027-01-02, browser-proven): embed player
+    /* v6.242/v6.257 QUALITY FIX (2027-01-02, browser-proven): embed player
        asal mein doosre host mediaf.ultrashow.club se khelta hai — wahan
        720p ka pehla segment saaf hai (206, 1024 bytes) jabke purane host
        media.ultrashow.club par wahi 720p seg000 khaali (0 bytes) hai, is
@@ -6931,7 +6936,7 @@ function openPlayer(srvId, manual){
   pokeBars();
 }
 function backToLauncher(){
-  exitToDetail(); return; /* v6.241: launcher dobara kabhi nahi */ /* v6.237: launcher band ho chuka, wapas wahi nahi */
+  exitToDetail(); return; /* v6.242: launcher dobara kabhi nahi */ /* v6.237: launcher band ho chuka, wapas wahi nahi */
   destroyPreload();
   stopAll();
   resumePos = 0; failoverToast = false; resumeArmed = false; resumeTarget = 0; /* v6.110: leaving to the launcher is a fresh start; v6.111: the armed seek dies with it too */
@@ -6956,7 +6961,7 @@ function exitToDetail(){
   /* v6.237: back hamesha site ke detail page par — player history me
      ghumna nahi, launcher par wapas nahi. Iframe ho ya top-level
      player page, dono par ek hi rasta. */
-  /* v6.241: hamesha main domain — play.arenaflix.co.uk par relative
+  /* v6.242: hamesha main domain — play.arenaflix.co.uk par relative
      /detail "Not found" deta tha, is liye subdomain kabhi nahi. */
   var detailPath = "/detail?type=" + MEDIA_TYPE + "&id=" + MEDIA_TMDB;
   var target = "https://arenaflix.co.uk" + detailPath;
@@ -7452,7 +7457,7 @@ function flashTip(btn){
        after 3s, and never delays the pick. v6.67: only count visible
        time — while the ad tab covers this tab, no timer runs. */
     if (window.__novaLauncherSeen) {
-      /* v6.241: launcher pehle dikh chuka — splash nahi, sirf spinner */
+      /* v6.242: launcher pehle dikh chuka — splash nahi, sirf spinner */
       splashHold = false; showSpin(true);
     } else {
       splashHold = true;
@@ -7982,7 +7987,7 @@ function trow(iconKey, label, on, action, di){
   return '<button class="srow" data-act="' + action + '"' + (di ? ' style="animation-delay:' + (di * 0.06).toFixed(2) + 's"' : "") + '><span class="ic">' + ico(ICONS[iconKey]) + '</span><span class="lb">' + label + '</span><span class="tgl ' + (on ? "on" : "off") + '"><i></i></span></button>';
 }
 function ultraQualLabel(lv){
-  /* v6.241/v6.258 (2027-01-02): ultrashow ke variants 720/480/360 folders
+  /* v6.242/v6.258 (2027-01-02): ultrashow ke variants 720/480/360 folders
      hain lekin asal heights 534/480/360 hain (cinematic crop) — player
      height ko hi label bana deta tha is liye 534p dikhta tha jabke embed
      usi ko 720p kehta hai. Sirf ultrashow par width-based standard naam:
