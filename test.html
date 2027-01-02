@@ -8,7 +8,7 @@
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.235</title>
+<title>Nova Player — v6.236</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1476,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.235"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.236"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -9707,6 +9707,33 @@ if(typeof MEDIA_TYPE!=="undefined"&&MEDIA_TYPE==="tv")fetchEpDetails(curSeason);
 #topbar .cbtn,#topbar .topdiv{flex:none!important}
 #vw.embed #topbar .ttblock{flex:1 1 auto!important;min-width:0!important;max-width:none!important}
 #vw.embed #topbar .ttblock h1{max-width:none!important}
+</style>
+<!-- v6.236 landscape: header controls right side, sheet sides cut fix -->
+<style>
+/* v6.235 ne .sp band kar diya tha title ke liye; lekin landscape/desktop
+   me ttblock hidden hota hai, is liye Quality/CC/Next/Episodes left par
+   chipak gaye. Jahan title hidden hai wahan spacer wapas: controls right. */
+@media(min-width:768px){
+ #vw:not(.embed) #topbar .sp{display:block!important;flex:1 1 auto!important;width:auto!important}
+}
+/* Single Quality/Audio page: Quality column par combined wala 30% rule
+   lag raha tha, is liye Auto/480p/720p side se kat rahe thay.
+   Single page ka column poori sheet width lega. */
+#uiQualSheet.uiSingle .uiCols,#uiAudioSheet.uiSingle .uiCols{width:100%;min-width:0}
+#uiQualSheet.uiSingle .uiCols>.uiCol,#uiAudioSheet.uiSingle .uiCols>.uiCol{
+ flex:1 1 100%!important;min-width:0!important;max-width:100%}
+.uiSheet .uiCols{min-width:0}
+.uiSheet .uiCol{min-width:0}
+.uiSheet .uiRow{min-width:0}
+.uiSheet .uiRow .nm{min-width:0}
+@media (orientation:landscape) and (max-height:500px){
+ .uiSheet,#uiQualSheet,#uiAudioSheet{
+  box-sizing:border-box!important;
+  max-width:calc(100vw - 16px)!important;
+  right:calc(8px + env(safe-area-inset-right,0px))!important}
+ #uiQualSheet.uiSingle,#uiAudioSheet.uiSingle{
+  width:min(292px,calc(100vw - 16px))!important}
+}
 </style>
 </body>
 </html>
