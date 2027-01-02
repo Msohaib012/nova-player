@@ -3,24 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<!-- v6.234 anti-cache (user: "chrome boht catches leta he Baar Baar cookies
-     delete Kar ke dekhna parta he ke changing hui he ya nahi"): GitHub Pages
-     max-age=600 deta he is liye Chrome 10 minute tak purani file pakar leta
-     he. Ye metas madadgar hain lekin asal hal neeche wala chhota guard he:
-     localStorage me pehle dekhe hue version ka hash yaad rakhta he. Agar
-     nayi file aayi (hash badla) aur URL me cb na ho to cb=timestamp ke saath
-     ek dafa khud fresh load kar leta he - taake tab band karne ke baad bhi
-     agla open hamesha fresh file le. cb pehle se ho to kuch nahi hota. -->
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
-<script>!function(){try{var q=new URLSearchParams(location.search);if(q.get("cb"))return;var cur="v6.234";var k="nova-acv:"+location.pathname;var prev=localStorage.getItem(k);localStorage.setItem(k,cur);if(prev&&prev!==cur){q.set("cb",String(Date.now()));location.replace(location.pathname+"?"+q.toString()+location.hash);}}catch(e){}}();</script>
 <link rel="preconnect" href="https://thugtv-proxy.virtualsipra01.workers.dev" crossorigin>
 <link rel="preconnect" href="https://bcdnt.hakunaymatata.com" crossorigin>
 <link rel="dns-prefetch" href="https://api.aniflow.cc"><!-- AniFlow MP4 host 429s on ANY Referer (proven github.io/aniflow/arenaflix); video.referrerPolicy alone did not stop it. Embed iframe keeps referrerpolicy=origin below. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- pages-rebuild 2027-01-01 PKT: v6.201 (Poka FIX — naya cursed.st host allowlist + master ke andar variants duration check, .jpg-naam wale TS segments sahi chalte hain) -->
-<title>Nova Player — v6.234</title>
+<title>Nova Player — v6.233</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com">
@@ -1488,7 +1476,7 @@ function paintMetaTitles(){
   if (dp){ var pills = '<span>' + META.kind + '</span>'; if (META.genres && META.genres.length) pills += '<span>' + META.genres[0] + '</span>'; if (META.year) pills += '<span>' + META.year + '</span>'; dp.innerHTML = pills; }
   var pp = $("pPills");
   if (pp) pp.innerHTML = (META.genres || []).slice(0, 4).map(function(g){ return "<span>" + g + "</span>"; }).join("");
-  try { document.title = META.title + " — Nova Player v6.234"; } catch(e){}
+  try { document.title = META.title + " — Nova Player v6.233"; } catch(e){}
 }
 /* v6.5: slow-network-proof metadata fetch. The v6.4 fetch used one 8s
    timeout; the 322KB Swapped chunk needs ~13s at the user's measured
@@ -5808,7 +5796,7 @@ function rewriteVelPlaylist(text, upstreamUrl, proxyBase){
         abs = abs.split("knight.thugtvrelay.icu").join("media2.thugtv.st");
         return 'URI="' + proxyBase + '?url=' + encodeURIComponent(abs) + '"';
       });
-      /* v6.232 (v6.229 wala fix dobara — remote UI pushes ne overwrite kar
+      /* v6.233 (v6.229 wala fix dobara — remote UI pushes ne overwrite kar
          diya tha): Velvet/Knight master ke AUDIO renditions me LANGUAGE
          bilkul nahi hota (sirf NAME, 21 audio proven). Phone par kuch
          tracks par hls.js NAME khaali de deta he to menu "Audio N" fallback
@@ -7244,7 +7232,7 @@ window.addEventListener("resize", function(){ clearTimeout(__cueRzT); __cueRzT =
 video.addEventListener("resize", function(){ positionCues(); }); /* deferred lookup: positionCues lives in a later script block */
 try { if (window.ResizeObserver && video) new ResizeObserver(function(){ positionCues(); }).observe(video); } catch (e) {}
 /* double-tap: touch (always when enabled) + mouse dblclick, ±15s */
-var lastTap = 0, lastTapSide = "";
+var lastTap = 0, lastTapSide = "", lastDtSeekAt = 0, lastDtSeekSide = "";
 $("vw").addEventListener("touchstart", function(e){
   /* v6.23: taps do nothing to the bars while a sheet is open. */
   if (openPopId || openDrawerId) return;
@@ -7264,11 +7252,12 @@ $("vw").addEventListener("touchstart", function(e){
   var t = e.touches[0], r = $("vw").getBoundingClientRect();
   var side = (t.clientX - r.left) > r.width / 2 ? "R" : "L";
   var now = Date.now();
-  if (now - lastTap < 300 && side === lastTapSide) { lastTap = 0; clearTimeout(hideTimer2); hideTimer2 = null; clearTimeout(tapTimer); tapTimer = null; dtFired = true; skipBy(side === "R" ? 10 : -10, true); }
+  if (now - lastTap < 300 && side === lastTapSide) { lastTap = 0; clearTimeout(hideTimer2); hideTimer2 = null; clearTimeout(tapTimer); tapTimer = null; dtFired = true; if(Date.now()-lastDtSeekAt>500||side!==lastDtSeekSide){lastDtSeekAt=Date.now();lastDtSeekSide=side;skipBy(side === "R" ? 10 : -10, true);} }
   else { lastTap = now; lastTapSide = side; }
 }, { passive: true });
 function surfaceDblclick(e){
   if (!setDoubleTap) return;
+  if (Date.now() - lastDtSeekAt < 800) return; /* touch double-tap already sought; synthesized dblclick must not seek again */
   clearTimeout(tapTimer); tapTimer = null; /* v6.33: the two clicks armed a deferred toggle — a double-click seek must not toggle the bars. */
   var r = video.getBoundingClientRect();
   skipBy((e.clientX - r.left) > r.width / 2 ? 10 : -10, true); /* v6.37: double-click seek shows only the ±15s animation */
@@ -7408,7 +7397,7 @@ video.addEventListener("volumechange", syncVolIcon);
 /* ============ video prefs (speed / aspect) ============ */
 function applyVideoPrefs(){
   video.playbackRate = speedVal;
-  video.style.objectFit = fsFill ? "cover" : aspectMode;
+  video.style.setProperty("object-fit", aspectMode, "important");
 }
 </script>
 <script>
@@ -8767,6 +8756,16 @@ if(qs){new MutationObserver(stripEmbed).observe(qs,{childList:true,subtree:true}
 var CK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 var CHEV='<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>';
 var skipVal=10,boostVal=1;
+function syncSkipLabels(){try{
+ var l=document.getElementById("dtL"),r=document.getElementById("dtR");
+ if(l)l.innerHTML="-"+skipVal+"<small>seconds</small>";
+ if(r)r.innerHTML="+"+skipVal+"<small>seconds</small>";
+ [["btnBack15C",-1],["btnFwd15C",1],["btnBack15",-1],["btnFwd15",1]].forEach(function(p){
+  var b=document.getElementById(p[0]);if(!b)return;
+  b.setAttribute("aria-label",(p[1]<0?"Backward ":"Forward ")+skipVal+" seconds");
+  var t=b.querySelector("svg text");if(t)t.textContent=skipVal;
+  var tip=b.querySelector(".tip");if(tip)tip.textContent=(p[1]<0?"Back ":"Forward ")+skipVal+"s";});
+}catch(e){}}
 try{skipVal=parseInt(localStorage.getItem("novaUiSkipBy")||"10",10)||10;
  boostVal=parseFloat(localStorage.getItem("novaUiVolBoost")||"1")||1;}catch(e){}
 /* Skip by: existing buttons/double-tap/keyboard all call skipBy(+-10) */
@@ -8791,7 +8790,9 @@ function applyBoost(fromUser){
  }catch(e){}
 }
 var vidEl=document.getElementById("vid");
-if(vidEl)vidEl.addEventListener("loadedmetadata",function(){applyBoost(false);});
+try{var _pic=localStorage.getItem("novaUiPicture");if(_pic==="contain"||_pic==="cover"||_pic==="fill")aspectMode=_pic;}catch(e){}
+syncSkipLabels();try{applyVideoPrefs();}catch(e){}
+if(vidEl)vidEl.addEventListener("loadedmetadata",function(){applyBoost(false);try{applyVideoPrefs();}catch(e){}});
 function speedLbl(){return speedVal===1?"Normal":(String(speedVal).replace(/\.0$/,"")+"x");}
 function picLbl(){return aspectMode==="contain"?"Fit":aspectMode==="cover"?"Fill":"Stretch";}
 function row(label,value,act){return '<button class="pbRow" data-pbact="'+act+'"><span class="lb">'+label+
@@ -8825,10 +8826,10 @@ document.addEventListener("click",function(e){
  var sp=t.closest("[data-pbspeed]");
  if(sp){e.stopPropagation();speedVal=parseFloat(sp.getAttribute("data-pbspeed"));applyVideoPrefs();renderSettings();return;}
  var pc=t.closest("[data-pbpic]");
- if(pc){e.stopPropagation();aspectMode=pc.getAttribute("data-pbpic");applyVideoPrefs();renderSettings();return;}
+ if(pc){e.stopPropagation();aspectMode=pc.getAttribute("data-pbpic");try{localStorage.setItem("novaUiPicture",aspectMode);}catch(err){}applyVideoPrefs();renderSettings();return;}
  var sk=t.closest("[data-pbskip]");
  if(sk){e.stopPropagation();skipVal=parseInt(sk.getAttribute("data-pbskip"),10);
-  try{localStorage.setItem("novaUiSkipBy",String(skipVal));}catch(err){}renderSettings();return;}
+  try{localStorage.setItem("novaUiSkipBy",String(skipVal));}catch(err){}syncSkipLabels();renderSettings();return;}
  var bo=t.closest("[data-pbboost]");
  if(bo){e.stopPropagation();boostVal=parseFloat(bo.getAttribute("data-pbboost"));
   try{localStorage.setItem("novaUiVolBoost",String(boostVal));}catch(err){}
@@ -9486,7 +9487,7 @@ new MutationObserver(function(){
 show();
 }catch(err){try{console.error("controls v227",err);}catch(e){}}})();
 </script>
-<!-- v6.232 landscape single page: 1 box jitni width (ID selector
+<!-- v6.233 landscape single page: 1 box jitni width (ID selector
      combined 560px rule ko hara raha tha, is liye single bhi 2-box
      jitna chaura khulta tha) -->
 <style>
